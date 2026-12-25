@@ -6,7 +6,7 @@
 --
 -- Pad Grid Modes (4 Mode buttons):
 --   PERFORM (toggle) : Clip Matrix Launch (Orange) <-> Track Control Strip (Red)
---   STEP             : Native MPC 16-Step Sequencer (A01-A16 direct, lane & track strips)
+--   STEP (toggle)    : Native MPC 16-Step Seq (Orange) <-> Track-Aware Creative Seq (Red)
 --   DRUM             : 64-Pad MPC Virtual Pads (4x4 banks A-D or E-H, direct low-latency)
 --   NOTE (toggle)    : Isomorphic 4ths (Orange) <-> 2-Octave Stacked Piano (Red)
 --
@@ -130,7 +130,8 @@ C.PAD_ROWS = 4;
 -- Pad Modes (streamlined Force + MPC Live III / X workflow)
 C.MODE_CLIP = "clip";              -- Clip Matrix Launch (PERFORM primary)
 C.MODE_TRACK = "track";            -- 16x4 Track Control Strip (PERFORM toggle)
-C.MODE_STEP = "step";              -- Native MPC 16-Step Sequencer (STEP)
+C.MODE_STEP = "step";              -- Native MPC 16-Step Sequencer (STEP primary)
+C.MODE_SEQ = "seq";                -- Track-Aware Creative Sequencer (STEP toggle)
 C.MODE_DRUM = "drum";              -- 64-Pad MPC Virtual Pads (DRUM)
 C.MODE_NOTE_4TH = "note_4th";      -- Isomorphic 4ths Grid (NOTE primary)
 C.MODE_NOTE_PIANO = "note_piano";  -- 2-Octave Stacked Piano Grid (NOTE toggle)
@@ -151,6 +152,30 @@ C.PIANO_BLACK_OFFSETS = { -1, 1, 3, -1, 6, 8, 10, -1, 13, 15, -1, 18, 20, 22, -1
 -- Step & Arp presets
 C.STEP_TIME_DIVS = { "1/8", "1/16", "1/16T", "1/32" };
 C.ARP_ACTION_NAMES = { "ARP", "NOTE RPT", "RHYTHM", "PATTERN" };
+
+-- Creative Sequencer (DSEQ / PSEQ) constants
+C.SEQ_DIV_NAMES = { "1/8", "1/16", "1/32" };
+C.SEQ_DIV_PULSES = { 480, 240, 120 };
+C.SEQ_EUCLID_HITS = { 4, 5, 7, 8, 11, 16 };
+C.SEQ_DRUM_LANES = 16;
+C.SEQ_LANE_COLORS = {
+    { 127, 24, 0 },
+    { 127, 88, 0 },
+    { 0, 96, 127 },
+    { 110, 0, 127 },
+};
+C.NOTE_NAMES = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+C.SEQ_SCALES = {
+    { name = "Minor", iv = { 0, 2, 3, 5, 7, 8, 10 } },
+    { name = "Major", iv = { 0, 2, 4, 5, 7, 9, 11 } },
+    { name = "Dorian", iv = { 0, 2, 3, 5, 7, 9, 10 } },
+    { name = "Phryg", iv = { 0, 1, 3, 5, 7, 8, 10 } },
+    { name = "PentMn", iv = { 0, 3, 5, 7, 10 } },
+    { name = "Chrom", iv = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } },
+};
+C.SEQ_CHORD_NAMES = { "1-NOTE", "POW 5", "TRIAD", "7TH", "9TH", "SUS2", "SUS4", "DROP2" };
+C.SEQ_GATE_PRESETS = { 50, 90, 115, 200 };
+C.SEQ_STRUM_PRESETS = { 0, 15, 30, 50 };
 
 -- Shared lookup tables
 C.SHARP_SEMITONES = { [1] = true, [3] = true, [6] = true, [8] = true, [10] = true };
@@ -282,6 +307,7 @@ S.trackStoppedWhileStop = false;
 -- Modes & banking
 S.padMode = C.MODE_CLIP;
 S.lastPerformMode = C.MODE_CLIP;
+S.lastStepMode = C.MODE_STEP;
 S.lastNoteMode = C.MODE_NOTE_4TH;
 S.noteBaseOffset = 0;              -- 0-based starting virtual pad in NOTE modes (0 = A01)
 S.padMappingKind = "none";         -- none | script | virtual | hybrid
@@ -304,6 +330,12 @@ S.laneSelectTargetPad = 1;         -- 1..16 (1-based for pads.Press/Release)
 S.laneSelectVelocity = 0.01;
 S.laneSelectRestoreRec = 0;        -- 0 = none, 1 = restore Record(), 2 = restore Overdub()
 S.savedStepPageBank = 0;
+
+-- Track-Aware Creative Sequencer state (DSEQ / PSEQ)
+S.seqPatterns = {};
+S.seqHeldStep = nil;
+S.seqPrevMpcPadDown = {};
+S.seqRng = 1234567;
 
 -- Tracked mappings for exact cleanup
 S.mappedScriptKnobCCs = {};
@@ -584,6 +616,7 @@ function F.resetState()
 
     S.padMode = C.MODE_CLIP;
     S.lastPerformMode = C.MODE_CLIP;
+    S.lastStepMode = C.MODE_STEP;
     S.lastNoteMode = C.MODE_NOTE_4TH;
     S.noteBaseOffset = 0;
     S.padMappingKind = "none";
@@ -605,6 +638,14 @@ function F.resetState()
     S.laneSelectVelocity = 0.01;
     S.laneSelectRestoreRec = 0;
     S.savedStepPageBank = 0;
+
+    S.seqPatterns = {};
+    S.seqHeldStep = nil;
+    S.seqPrevMpcPadDown = {};
+    for p = 1, 16 do
+        S.seqPrevMpcPadDown[p] = false;
+    end
+    S.seqRng = 1234567;
 
     S.mappedScriptKnobCCs = {};
     S.mappedQLinkCCs = {};
@@ -783,6 +824,8 @@ function F.getModeShortLabel()
         return "TRACK";
     elseif S.padMode == C.MODE_STEP then
         return "STEP";
+    elseif S.padMode == C.MODE_SEQ then
+        return F.isDrumTrack() and "DSEQ" or "PSEQ";
     elseif S.padMode == C.MODE_DRUM then
         return "DRUM";
     elseif S.padMode == C.MODE_NOTE_PIANO then
@@ -850,6 +893,36 @@ function F.renderOledBuffer()
     elseif S.padMode == C.MODE_STEP then
         line3 = string.format("PAD %s B:%s VEL %3d%%",
             F.getLanePadLabel(S.nativeStepLane), C.BANK_NAMES[S.nativeStepBank + 1], F.getStepVelocityPercent());
+    elseif S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if F.isDrumTrack() then
+            local d = pat.drum;
+            local lane = d.lanes[d.activeLane];
+            if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "drum" then
+                local st = d.lanes[S.seqHeldStep.laneIdx].steps[S.seqHeldStep.col + 1];
+                line3 = string.format("L%d S%02d V%d P%d R%d N%+d",
+                    S.seqHeldStep.laneIdx, S.seqHeldStep.col + 1,
+                    math.floor(st.vel * 100 + 0.5), st.prob, st.ratchet, st.nudge);
+            else
+                line3 = string.format("L%d %s LEN%d %s",
+                    d.activeLane, F.getLanePadLabel(lane.padIdx), lane.length, C.SEQ_DIV_NAMES[d.divIdx]);
+            end
+        else
+            local p = pat.poly;
+            local scName = C.SEQ_SCALES[p.scaleIdx].name;
+            local rName = C.NOTE_NAMES[p.rootPc + 1];
+            if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly" then
+                local st = p.steps[S.seqHeldStep.col + 1];
+                local cLabel = (st.customNotes and #st.customNotes > 0)
+                    and ("C" .. tostring(#st.customNotes))
+                    or C.SEQ_CHORD_NAMES[st.chord];
+                line3 = string.format("S%02d %s G%d%% P%d%%",
+                    S.seqHeldStep.col + 1, cLabel, st.gate, st.prob);
+            else
+                line3 = string.format("%s %s O%d %s",
+                    rName, scName, p.octave, C.SEQ_DIV_NAMES[p.divIdx]);
+            end
+        end
     elseif S.padMode == C.MODE_DRUM then
         local firstBank = S.drumBankGroup * 4 + 1;
         local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
@@ -1057,7 +1130,13 @@ end
 
 function F.applyKnobMappings()
     F.clearKnobMappings();
-    if S.knobMode ~= C.KNOB_MODE_QLINK then
+    if S.padMode == C.MODE_SEQ and S.seqHeldStep ~= nil then
+        for _, cc in ipairs(C.KNOB_CCS) do
+            akaiFire.mappings.script.AddCCToScript(midiChannel, cc);
+            S.mappedScriptKnobCCs[#S.mappedScriptKnobCCs + 1] = cc;
+        end
+        S.activeParamName, S.activeParamValue = F.readSeqStepKnobDisplay(S.lastTouchedKnob - 1);
+    elseif S.knobMode ~= C.KNOB_MODE_QLINK then
         for _, cc in ipairs(C.KNOB_CCS) do
             akaiFire.mappings.script.AddCCToScript(midiChannel, cc);
             S.mappedScriptKnobCCs[#S.mappedScriptKnobCCs + 1] = cc;
@@ -1112,8 +1191,8 @@ function F.applyPadMappings()
             S.mappedScriptPadNotes[#S.mappedScriptPadNotes + 1] = note;
         end
         S.padMappingKind = "script";
-    elseif S.padMode == C.MODE_STEP then
-        -- All 64 pads script-handled: steps 1-16, lane select, track select, 16-level velocity bar
+    elseif S.padMode == C.MODE_STEP or S.padMode == C.MODE_SEQ then
+        -- All 64 pads script-handled in both Native Step Seq and Creative Seq
         for offset = 0, C.NUM_PADS - 1 do
             local note = C.FIRST_PAD_NOTE + offset;
             akaiFire.mappings.script.AddNoteToScript(midiChannel, note);
@@ -1469,6 +1548,26 @@ function F.refreshRowLEDs()
             F.sendButtonLED(C.ROW_NOTES[4], tcOn and C.LED_BRIGHT or C.LED_DIM);
             F.sendButtonLED(C.ROW_LED_CCS[4], tcOn and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
         end
+    elseif S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if F.isDrumTrack() then
+            local d = pat.drum;
+            for i = 1, 4 do
+                local active = ((d.laneOffset + i) == d.activeLane);
+                F.sendButtonLED(C.ROW_NOTES[i], active and C.LED_BRIGHT or C.LED_DIM);
+                F.sendButtonLED(C.ROW_LED_CCS[i], active and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
+            end
+        else
+            local loopOn = mpc.sequencer.Loop.value;
+            F.sendButtonLED(C.ROW_NOTES[1], C.LED_DIM);
+            F.sendButtonLED(C.ROW_LED_CCS[1], C.RECT_OFF);
+            F.sendButtonLED(C.ROW_NOTES[2], C.LED_DIM);
+            F.sendButtonLED(C.ROW_LED_CCS[2], C.RECT_OFF);
+            F.sendButtonLED(C.ROW_NOTES[3], loopOn and C.LED_BRIGHT or C.LED_DIM);
+            F.sendButtonLED(C.ROW_LED_CCS[3], loopOn and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
+            F.sendButtonLED(C.ROW_NOTES[4], C.LED_BRIGHT);
+            F.sendButtonLED(C.ROW_LED_CCS[4], C.RECT_BRIGHT_RED);
+        end
     elseif S.padMode == C.MODE_DRUM then
         local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
         for i = 1, 4 do
@@ -1518,7 +1617,13 @@ function F.refreshModeButtonLEDs()
         F.sendButtonLED(C.NOTE_PERFORM, C.DUAL_OFF);
     end
 
-    F.sendButtonLED(C.NOTE_STEP, S.padMode == C.MODE_STEP and C.DUAL_BRIGHT_ORANGE or C.DUAL_OFF);
+    if S.padMode == C.MODE_STEP then
+        F.sendButtonLED(C.NOTE_STEP, C.DUAL_BRIGHT_ORANGE);
+    elseif S.padMode == C.MODE_SEQ then
+        F.sendButtonLED(C.NOTE_STEP, C.DUAL_BRIGHT_PRIMARY);
+    else
+        F.sendButtonLED(C.NOTE_STEP, C.DUAL_OFF);
+    end
     F.sendButtonLED(C.NOTE_DRUM, S.padMode == C.MODE_DRUM and C.DUAL_BRIGHT_ORANGE or C.DUAL_OFF);
 
     if S.padMode == C.MODE_NOTE_4TH then
@@ -1554,6 +1659,21 @@ function F.refreshNavLEDs()
         F.sendButtonLED(C.NOTE_PAT_DOWN, S.nativeStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
         F.sendButtonLED(C.NOTE_GRID_LEFT, curStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
         F.sendButtonLED(C.NOTE_GRID_RIGHT, curStepBank < 7 and C.LED_BRIGHT or C.LED_OFF);
+    elseif S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if F.isDrumTrack() then
+            local d = pat.drum;
+            F.sendButtonLED(C.NOTE_PAT_UP, d.laneOffset > 0 and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, (d.laneOffset + C.PAD_ROWS) < C.SEQ_DRUM_LANES and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_GRID_LEFT, d.divIdx > 1 and C.LED_BRIGHT or C.LED_DIM);
+            F.sendButtonLED(C.NOTE_GRID_RIGHT, d.divIdx < #C.SEQ_DIV_NAMES and C.LED_BRIGHT or C.LED_DIM);
+        else
+            local p = pat.poly;
+            F.sendButtonLED(C.NOTE_PAT_UP, C.LED_BRIGHT);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, C.LED_BRIGHT);
+            F.sendButtonLED(C.NOTE_GRID_LEFT, p.divIdx > 1 and C.LED_BRIGHT or C.LED_DIM);
+            F.sendButtonLED(C.NOTE_GRID_RIGHT, p.divIdx < #C.SEQ_DIV_NAMES and C.LED_BRIGHT or C.LED_DIM);
+        end
     else
         local ap = F.getActiveAperture();
         F.sendButtonLED(C.NOTE_PAT_UP, ap.CanMoveUp.value and C.LED_BRIGHT or C.LED_OFF);
@@ -1600,6 +1720,8 @@ function F.refreshPadGrid()
         F.refreshTrackPads();
     elseif S.padMode == C.MODE_STEP then
         F.refreshStepPads();
+    elseif S.padMode == C.MODE_SEQ then
+        F.refreshSeqPads();
     elseif S.padMode == C.MODE_DRUM then
         F.refreshDrumPads();
     else
@@ -1639,10 +1761,26 @@ function F.setPadMode(newMode)
         F.restoreLaneSelectRec();
         S.laneSelectStage = 0;
         if newMode ~= C.MODE_CLIP
+            and newMode ~= C.MODE_SEQ
             and not F.isPopupOpen()
             and curEngineMode == "Step Sequencer"
             and S.modeBeforeStep ~= ""
-            and S.modeBeforeStep ~= "Step Sequencer" then
+            and S.modeBeforeStep ~= "Step Sequencer"
+            and S.modeBeforeStep ~= "Grid View" then
+            mpc.engineMode.RequestModeChange(S.modeBeforeStep);
+        end
+    elseif oldMode == C.MODE_SEQ and newMode ~= C.MODE_SEQ then
+        if S.seqHeldStep ~= nil then
+            S.seqHeldStep = nil;
+            F.applyKnobMappings();
+        end
+        if newMode ~= C.MODE_CLIP
+            and newMode ~= C.MODE_STEP
+            and not F.isPopupOpen()
+            and curEngineMode == "Grid View"
+            and S.modeBeforeStep ~= ""
+            and S.modeBeforeStep ~= "Step Sequencer"
+            and S.modeBeforeStep ~= "Grid View" then
             mpc.engineMode.RequestModeChange(S.modeBeforeStep);
         end
     end
@@ -1650,6 +1788,8 @@ function F.setPadMode(newMode)
     S.padMode = newMode;
     if newMode == C.MODE_CLIP or newMode == C.MODE_TRACK then
         S.lastPerformMode = newMode;
+    elseif newMode == C.MODE_STEP or newMode == C.MODE_SEQ then
+        S.lastStepMode = newMode;
     elseif F.isNoteMode(newMode) then
         S.lastNoteMode = newMode;
         S.noteBaseOffset = F.clamp(S.noteBaseOffset, 0, F.getMaxNoteBase());
@@ -1661,7 +1801,9 @@ function F.setPadMode(newMode)
         end
     elseif newMode == C.MODE_STEP then
         if oldMode ~= C.MODE_STEP
+            and oldMode ~= C.MODE_SEQ
             and curEngineMode ~= "Step Sequencer"
+            and curEngineMode ~= "Grid View"
             and curEngineMode ~= "" then
             S.modeBeforeStep = curEngineMode;
         end
@@ -1673,6 +1815,18 @@ function F.setPadMode(newMode)
             S.nativeStepLane = lane;
             S.nativeStepBank = lane // 16;
         end
+    elseif newMode == C.MODE_SEQ then
+        if oldMode ~= C.MODE_STEP
+            and oldMode ~= C.MODE_SEQ
+            and curEngineMode ~= "Step Sequencer"
+            and curEngineMode ~= "Grid View"
+            and curEngineMode ~= "" then
+            S.modeBeforeStep = curEngineMode;
+        end
+        if not F.isPopupOpen() and curEngineMode ~= "Grid View" then
+            mpc.engineMode.RequestModeChange("Grid View");
+        end
+        F.applyKnobMappings();
     end
 
     F.applyPadMappings();
@@ -1685,6 +1839,8 @@ function F.setPadMode(newMode)
         F.showNotify("TRACK CONTROL");
     elseif newMode == C.MODE_STEP then
         F.showNotify("STEP SEQ " .. F.getLanePadLabel(S.nativeStepLane));
+    elseif newMode == C.MODE_SEQ then
+        F.showNotify(F.isDrumTrack() and "DRUM POLY SEQ" or "POLY CHORD SEQ");
     elseif newMode == C.MODE_DRUM then
         local firstBank = S.drumBankGroup * 4 + 1;
         F.showNotify(string.format("DRUMS %s-%s", C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
@@ -1909,6 +2065,815 @@ function F.handleStepPad(col, row)
     end
 end
 
+-- Track-Aware Creative Sequencer (DSEQ: 4-Lane Polyrhythmic Drum / PSEQ: Polyphonic Melodic & Chord)
+
+function F.seqNextRand(maxVal)
+    S.seqRng = (S.seqRng * 1664525 + 1013904223) & 0xFFFFFFFF;
+    return ((S.seqRng >> 8) % maxVal) + 1;
+end
+
+function F.buildEuclideanMask(steps, hits)
+    local mask = {};
+    local clampedHits = F.clamp(hits, 0, steps);
+    for i = 1, steps do
+        mask[i] = (math.floor(((i - 1) * clampedHits) / steps) ~= math.floor((i * clampedHits) / steps));
+    end
+    return mask;
+end
+
+function F.isDrumTrack()
+    return mpc.tracks.currentTrack.Type.value == "Drum";
+end
+
+function F.isSeqSupportedTrack()
+    local t = mpc.tracks.currentTrack.Type.value;
+    return t ~= "Audio" and t ~= "Input" and t ~= "Output" and t ~= "Send" and t ~= "Submix";
+end
+
+function F.useSelectedClipEvents()
+    if mpc.features.UseClipWorkflow.value then
+        local sc = mpc.clipMatrix.GetSelectedClipColumn();
+        local sr = mpc.clipMatrix.GetSelectedClipRow();
+        if type(sc) == "number" and type(sr) == "number" and sc >= 0 and sr >= 0 then
+            if mpc.clipMatrix.HasClip(sc, sr) then
+                return true, string.format("C%d:%d", sc + 1, sr + 1);
+            end
+        end
+    end
+    return false, "SEQ";
+end
+
+function F.seqCreateNote(useClip, note, timeCode, vel, len, prob)
+    local ok, ev;
+    if useClip then
+        ok, ev = pcall(mpc.clipMatrix.selectedClip.events.CreateNoteEvent, note, timeCode, vel, len, prob);
+    else
+        ok, ev = pcall(mpc.currentSequence.events.CreateNoteEvent, note, timeCode, vel, len, prob);
+    end
+    if ok and ev ~= nil then
+        return ev;
+    end
+    return nil;
+end
+
+function F.seqDeleteEvent(useClip, evStr)
+    if evStr == nil then
+        return;
+    end
+    if useClip then
+        pcall(mpc.clipMatrix.selectedClip.events.DeleteEvent, evStr);
+    else
+        pcall(mpc.currentSequence.events.DeleteEvent, evStr);
+    end
+end
+
+function F.seqSetRatchet(useClip, evStr, ratchet)
+    if evStr == nil or ratchet <= 1 then
+        return evStr;
+    end
+    local ok, updated;
+    if useClip then
+        ok, updated = pcall(mpc.clipMatrix.selectedClip.events.SetNoteRatchet, evStr, ratchet);
+    else
+        ok, updated = pcall(mpc.currentSequence.events.SetNoteRatchet, evStr, ratchet);
+    end
+    if ok and updated ~= nil then
+        return updated;
+    end
+    return evStr;
+end
+
+function F.getSeqLoopPulses()
+    local ok, endPulse = pcall(mpc.sequencer.GetEndOrLoop);
+    if ok and type(endPulse) == "number" and endPulse > 0 then
+        return endPulse;
+    end
+    return 3840;
+end
+
+function F.getSeqPattern()
+    local _, targetTag = F.useSelectedClipEvents();
+    local trackName = mpc.tracks.currentTrack.Name.value or "";
+    local key = targetTag .. "|" .. trackName;
+    local pat = S.seqPatterns[key];
+    if pat ~= nil then
+        return pat;
+    end
+
+    local lanes = {};
+    for l = 1, C.SEQ_DRUM_LANES do
+        local steps = {};
+        for s = 1, 16 do
+            steps[s] = { active = false, vel = 0.85, prob = 100, ratchet = 1, nudge = 0 };
+        end
+        lanes[l] = {
+            padIdx = l - 1,
+            length = 16,
+            euclidIdx = 0,
+            eventHandles = {},
+            useClip = false,
+            steps = steps,
+        };
+    end
+
+    local polySteps = {};
+    for s = 1, 16 do
+        polySteps[s] = {
+            active = false,
+            degree = 0,
+            chord = 3,
+            inv = 0,
+            octave = 3,
+            vel = 0.85,
+            gate = 90,
+            strum = 0,
+            prob = 100,
+            customNotes = nil,
+        };
+    end
+
+    pat = {
+        drum = { activeLane = 1, laneOffset = 0, divIdx = 2, lanes = lanes },
+        poly = {
+            divIdx = 2,
+            length = 16,
+            rootPc = 0,
+            octave = 3,
+            scaleIdx = 1,
+            brushDegree = 0,
+            brushChord = 3,
+            brushInv = 0,
+            brushVel = 14,
+            brushGate = 90,
+            brushStrum = 0,
+            brushProb = 100,
+            gatePresetIdx = 2,
+            strumPresetIdx = 1,
+            eventHandles = {},
+            useClip = false,
+            steps = polySteps,
+        },
+    };
+    S.seqPatterns[key] = pat;
+    return pat;
+end
+
+function F.computePolyStepNotes(poly, step)
+    if step.customNotes ~= nil and #step.customNotes > 0 then
+        return step.customNotes;
+    end
+    local scale = C.SEQ_SCALES[poly.scaleIdx] or C.SEQ_SCALES[1];
+    local iv = scale.iv;
+    local numDeg = #iv;
+    local baseRoot = poly.rootPc + (step.octave + 1) * 12;
+
+    local function degToMidi(degOffset)
+        local d = step.degree + degOffset;
+        local oct = d // numDeg;
+        local idx = (d % numDeg) + 1;
+        return F.clamp(baseRoot + oct * 12 + iv[idx], 0, 127);
+    end
+
+    local notes = {};
+    local ch = step.chord;
+    if ch == 1 then
+        notes = { degToMidi(0) };
+    elseif ch == 2 then
+        notes = { degToMidi(0), F.clamp(degToMidi(0) + 7, 0, 127) };
+    elseif ch == 3 then
+        notes = { degToMidi(0), degToMidi(2), degToMidi(4) };
+    elseif ch == 4 then
+        notes = { degToMidi(0), degToMidi(2), degToMidi(4), degToMidi(6) };
+    elseif ch == 5 then
+        notes = { degToMidi(0), degToMidi(2), degToMidi(4), degToMidi(6), degToMidi(8) };
+    elseif ch == 6 then
+        notes = { degToMidi(0), degToMidi(1), degToMidi(4) };
+    elseif ch == 7 then
+        notes = { degToMidi(0), degToMidi(3), degToMidi(4) };
+    else
+        notes = { degToMidi(0), degToMidi(2), F.clamp(degToMidi(4) - 12, 0, 127), degToMidi(6) };
+    end
+
+    local inv = step.inv or 0;
+    for k = 1, inv do
+        if k <= #notes then
+            notes[k] = F.clamp(notes[k] + 12, 0, 127);
+        end
+    end
+    table.sort(notes);
+    return notes;
+end
+
+function F.syncDrumLaneEvents(pat, laneIdx)
+    local d = pat.drum;
+    local lane = d.lanes[laneIdx];
+    for _, ev in ipairs(lane.eventHandles) do
+        F.seqDeleteEvent(lane.useClip, ev);
+    end
+    lane.eventHandles = {};
+
+    if not F.isSeqSupportedTrack() then
+        F.showNotify("UNSUPPORTED TRK");
+        return;
+    end
+
+    local useClip = F.useSelectedClipEvents();
+    lane.useClip = useClip;
+    local stepPulses = C.SEQ_DIV_PULSES[d.divIdx];
+    local totalSteps = F.clamp(F.getSeqLoopPulses() // stepPulses, 16, 64);
+    local midiNote = F.clamp(36 + lane.padIdx, 0, 127);
+    local noteLen = math.max(40, math.floor(stepPulses * 0.85));
+
+    for t = 0, totalSteps - 1 do
+        local st = lane.steps[(t % lane.length) + 1];
+        if st.active then
+            local tc = math.max(0, t * stepPulses + st.nudge);
+            local ev = F.seqCreateNote(useClip, midiNote, tc, st.vel, noteLen, st.prob);
+            if ev ~= nil then
+                if st.ratchet > 1 then
+                    ev = F.seqSetRatchet(useClip, ev, st.ratchet);
+                end
+                lane.eventHandles[#lane.eventHandles + 1] = ev;
+            end
+        end
+    end
+end
+
+function F.syncPolyEvents(pat)
+    local p = pat.poly;
+    for _, ev in ipairs(p.eventHandles) do
+        F.seqDeleteEvent(p.useClip, ev);
+    end
+    p.eventHandles = {};
+
+    if not F.isSeqSupportedTrack() then
+        F.showNotify("UNSUPPORTED TRK");
+        return;
+    end
+
+    local useClip = F.useSelectedClipEvents();
+    p.useClip = useClip;
+    local stepPulses = C.SEQ_DIV_PULSES[p.divIdx];
+    local totalSteps = F.clamp(F.getSeqLoopPulses() // stepPulses, 16, 64);
+
+    for t = 0, totalSteps - 1 do
+        local st = p.steps[(t % p.length) + 1];
+        if st.active then
+            local notes = F.computePolyStepNotes(p, st);
+            local noteLen = math.max(30, math.floor(stepPulses * st.gate / 100));
+            for k, midiNote in ipairs(notes) do
+                local tc = math.max(0, t * stepPulses + (k - 1) * st.strum);
+                local ev = F.seqCreateNote(useClip, midiNote, tc, st.vel, noteLen, st.prob);
+                if ev ~= nil then
+                    p.eventHandles[#p.eventHandles + 1] = ev;
+                end
+            end
+        end
+    end
+end
+
+function F.mutatePolyPattern(pat)
+    local p = pat.poly;
+    local scaleLen = #C.SEQ_SCALES[p.scaleIdx].iv;
+    for s = 1, 16 do
+        local st = p.steps[s];
+        local isDown = ((s - 1) % 4) == 0;
+        local chance = isDown and 75 or 30;
+        if F.seqNextRand(100) <= chance then
+            st.active = true;
+            st.degree = F.seqNextRand(scaleLen) - 1;
+            st.chord = p.brushChord;
+            st.inv = (F.seqNextRand(3) - 1);
+            st.octave = p.octave;
+            st.vel = (isDown and 0.92 or (0.55 + F.seqNextRand(35) / 100.0));
+            st.gate = isDown and 115 or 85;
+            st.strum = p.brushStrum;
+            st.prob = isDown and 100 or (65 + F.seqNextRand(35));
+            st.customNotes = nil;
+        else
+            st.active = false;
+            st.customNotes = nil;
+        end
+    end
+    F.syncPolyEvents(pat);
+    F.showNotify("POLY MUTATED");
+end
+
+function F.rotateDrumLane(pat, laneIdx, dir)
+    local lane = pat.drum.lanes[laneIdx];
+    local len = lane.length;
+    local copy = {};
+    for i = 1, len do
+        local src = ((i - 1 - dir) % len) + 1;
+        copy[i] = lane.steps[src];
+    end
+    for i = 1, len do
+        lane.steps[i] = copy[i];
+    end
+    F.syncDrumLaneEvents(pat, laneIdx);
+end
+
+function F.rotatePolyPattern(pat, dir)
+    local p = pat.poly;
+    local len = p.length;
+    local copy = {};
+    for i = 1, len do
+        local src = ((i - 1 - dir) % len) + 1;
+        copy[i] = p.steps[src];
+    end
+    for i = 1, len do
+        p.steps[i] = copy[i];
+    end
+    F.syncPolyEvents(pat);
+end
+
+function F.readSeqStepKnobDisplay(knobIdx)
+    if S.seqHeldStep == nil then
+        return "", "";
+    end
+    local pat = F.getSeqPattern();
+    if S.seqHeldStep.kind == "drum" then
+        local st = pat.drum.lanes[S.seqHeldStep.laneIdx].steps[S.seqHeldStep.col + 1];
+        if knobIdx == 0 then
+            return "STEP VEL", string.format("%d%%", math.floor(st.vel * 100 + 0.5));
+        elseif knobIdx == 1 then
+            return "PROB", string.format("%d%%", st.prob);
+        elseif knobIdx == 2 then
+            return "RATCHET", string.format("x%d", st.ratchet);
+        end
+        return "NUDGE", string.format("%+d ticks", st.nudge);
+    else
+        local st = pat.poly.steps[S.seqHeldStep.col + 1];
+        if knobIdx == 0 then
+            local lbl = (st.customNotes and #st.customNotes > 0)
+                and ("CUSTOM " .. tostring(#st.customNotes))
+                or C.SEQ_CHORD_NAMES[st.chord];
+            return "VOICING", lbl;
+        elseif knobIdx == 1 then
+            return "STRUM", string.format("%d ticks", st.strum);
+        elseif knobIdx == 2 then
+            return "GATE", string.format("%d%%", st.gate);
+        end
+        return "PROB", string.format("%d%%", st.prob);
+    end
+end
+
+function F.handleSeqStepKnob(knobIdx, rawValue)
+    if S.seqHeldStep == nil then
+        return;
+    end
+    local delta = F.decodeRelativeCC(rawValue);
+    if delta == 0 then
+        return;
+    end
+    local pat = F.getSeqPattern();
+    S.seqHeldStep.modified = true;
+    S.lastTouchedKnob = knobIdx + 1;
+
+    if S.seqHeldStep.kind == "drum" then
+        local laneIdx = S.seqHeldStep.laneIdx;
+        local st = pat.drum.lanes[laneIdx].steps[S.seqHeldStep.col + 1];
+        st.active = true;
+        if knobIdx == 0 then
+            local inc = S.shiftHeld and 0.01 or 0.05;
+            st.vel = F.clamp(st.vel + delta * inc, 0.05, 1.0);
+        elseif knobIdx == 1 then
+            local inc = S.shiftHeld and 1 or 5;
+            st.prob = F.clamp(st.prob + delta * inc, 10, 100);
+        elseif knobIdx == 2 then
+            st.ratchet = F.clamp(st.ratchet + delta, 1, 8);
+        else
+            local inc = S.shiftHeld and 2 or 10;
+            st.nudge = F.clamp(st.nudge + delta * inc, -60, 60);
+        end
+        F.syncDrumLaneEvents(pat, laneIdx);
+    else
+        local st = pat.poly.steps[S.seqHeldStep.col + 1];
+        st.active = true;
+        if knobIdx == 0 then
+            st.chord = F.clamp(st.chord + delta, 1, #C.SEQ_CHORD_NAMES);
+            st.customNotes = nil;
+        elseif knobIdx == 1 then
+            local inc = S.shiftHeld and 1 or 5;
+            st.strum = F.clamp(st.strum + delta * inc, 0, 60);
+        elseif knobIdx == 2 then
+            local inc = S.shiftHeld and 5 or 15;
+            st.gate = F.clamp(st.gate + delta * inc, 25, 400);
+        else
+            local inc = S.shiftHeld and 1 or 5;
+            st.prob = F.clamp(st.prob + delta * inc, 10, 100);
+        end
+        F.syncPolyEvents(pat);
+    end
+    S.activeParamName, S.activeParamValue = F.readSeqStepKnobDisplay(knobIdx);
+    F.refreshSeqPads();
+    S.oledDirty = true;
+end
+
+function F.refreshSeqPads()
+    local pat = F.getSeqPattern();
+    local playing = mpc.sequencer.Playing.value;
+    local playheadPulse = playing and mpc.sequencer.PlayheadPosition() or nil;
+
+    if F.isDrumTrack() then
+        local d = pat.drum;
+        local stepPulses = C.SEQ_DIV_PULSES[d.divIdx];
+        local rawStep = playheadPulse and (playheadPulse // stepPulses) or nil;
+        for row = 0, C.PAD_ROWS - 1 do
+            local laneIdx = d.laneOffset + row + 1;
+            local lane = d.lanes[laneIdx];
+            local fb = C.SEQ_LANE_COLORS[row + 1];
+            local lr, lg, lb = F.argbToRgb7(mpc.controlSurface.pads.virtual[lane.padIdx].Colour.value, fb[1], fb[2], fb[3]);
+            if lr == 0 and lg == 0 and lb == 0 then
+                lr, lg, lb = fb[1], fb[2], fb[3];
+            end
+            local phCol = rawStep and (rawStep % lane.length) or -1;
+            for col = 0, C.PAD_COLS - 1 do
+                local idx = row * C.PAD_COLS + col;
+                if col >= lane.length then
+                    F.setDesiredPadRGB(idx, 0, 0, 0);
+                elseif S.seqHeldStep ~= nil and S.seqHeldStep.kind == "drum"
+                    and S.seqHeldStep.laneIdx == laneIdx and S.seqHeldStep.col == col then
+                    F.setDesiredPadRGB(idx, 127, 127, 127);
+                else
+                    local st = lane.steps[col + 1];
+                    if col == phCol then
+                        if st.active then
+                            F.setDesiredPadRGB(idx, 127, 127, 127);
+                        else
+                            F.setDesiredPadRGB(idx, 0, 64, 96);
+                        end
+                    elseif st.active then
+                        local bright = 0.35 + st.vel * 0.65;
+                        local r, g, b = F.scaleRgb(lr, lg, lb, bright);
+                        if st.ratchet > 1 then
+                            r = F.clamp(r + 36, 0, 127);
+                            b = F.clamp(b + 36, 0, 127);
+                        elseif st.prob < 100 then
+                            g = F.clamp(g + 24, 0, 127);
+                        end
+                        F.setDesiredPadRGB(idx, r, g, b);
+                    elseif (col % 4) == 0 then
+                        local r, g, b = F.scaleRgb(lr, lg, lb, (laneIdx == d.activeLane) and 0.14 or 0.08);
+                        F.setDesiredPadRGB(idx, r, g, b);
+                    else
+                        F.setDesiredPadRGB(idx, 0, 0, 0);
+                    end
+                end
+            end
+        end
+        return;
+    end
+
+    -- Polyphonic Melodic / Chord Sequencer (PSEQ)
+    local p = pat.poly;
+    local stepPulses = C.SEQ_DIV_PULSES[p.divIdx];
+    local phCol = playheadPulse and ((playheadPulse // stepPulses) % p.length) or -1;
+    local editStep = (S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly")
+        and p.steps[S.seqHeldStep.col + 1] or nil;
+    local selDeg = editStep and editStep.degree or p.brushDegree;
+    local selChord = editStep and editStep.chord or p.brushChord;
+    local selInv = editStep and editStep.inv or p.brushInv;
+    local selVelLevel = editStep and F.clamp(math.floor(editStep.vel * 16 + 0.5), 1, 16) or p.brushVel;
+    local scaleLen = #C.SEQ_SCALES[p.scaleIdx].iv;
+
+    -- Row 0: 16 steps
+    for col = 0, C.PAD_COLS - 1 do
+        if col >= p.length then
+            F.setDesiredPadRGB(col, 0, 0, 0);
+        elseif S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly" and S.seqHeldStep.col == col then
+            F.setDesiredPadRGB(col, 127, 127, 127);
+        else
+            local st = p.steps[col + 1];
+            if col == phCol then
+                if st.active then
+                    F.setDesiredPadRGB(col, 127, 127, 127);
+                else
+                    F.setDesiredPadRGB(col, 0, 64, 96);
+                end
+            elseif st.active then
+                if st.customNotes ~= nil and #st.customNotes > 0 then
+                    F.setDesiredPadRGB(col, 0, 108, 127);
+                elseif st.gate > 100 then
+                    F.setDesiredPadRGB(col, 127, 68, 0);
+                else
+                    F.setDesiredPadRGB(col, 92, 24, 127);
+                end
+            elseif (col % 4) == 0 then
+                F.setDesiredPadRGB(col, 16, 8, 28);
+            else
+                F.setDesiredPadRGB(col, 0, 0, 0);
+            end
+        end
+    end
+
+    -- Row 1: 16 scale degrees
+    for col = 0, C.PAD_COLS - 1 do
+        local idx = C.PAD_COLS + col;
+        if col == selDeg then
+            F.setDesiredPadRGB(idx, 127, 127, 127);
+        elseif (col % scaleLen) == 0 then
+            F.setDesiredPadRGB(idx, 0, 56, 127);
+        else
+            F.setDesiredPadRGB(idx, 10, 34, 48);
+        end
+    end
+
+    -- Row 2: 0..7 voicings, 8..10 inversions, 11..12 oct -/+, 13 root, 14 scale, 15 mutate
+    local r2 = C.PAD_COLS * 2;
+    for col = 0, 7 do
+        if (col + 1) == selChord then
+            F.setDesiredPadRGB(r2 + col, 127, 127, 127);
+        else
+            F.setDesiredPadRGB(r2 + col, 32, 12, 56);
+        end
+    end
+    for col = 8, 10 do
+        if (col - 8) == selInv then
+            F.setDesiredPadRGB(r2 + col, 127, 127, 127);
+        else
+            F.setDesiredPadRGB(r2 + col, 8, 36, 44);
+        end
+    end
+    F.setDesiredPadRGB(r2 + 11, 64, 36, 0);
+    F.setDesiredPadRGB(r2 + 12, 96, 56, 0);
+    F.setDesiredPadRGB(r2 + 13, 0, 40, 110);
+    F.setDesiredPadRGB(r2 + 14, 0, 64, 24);
+    F.setDesiredPadRGB(r2 + 15, 110, 0, 72);
+
+    -- Row 3: 16-level velocity bar
+    local selCol = F.clamp(selVelLevel, 1, 16) - 1;
+    for col = 0, C.PAD_COLS - 1 do
+        local idx = C.PAD_COLS * 3 + col;
+        if col == selCol then
+            F.setDesiredPadRGB(idx, 127, 127, 127);
+        elseif col < selCol then
+            if col <= 4 then
+                F.setDesiredPadRGB(idx, 0, 48, 110);
+            elseif col <= 8 then
+                F.setDesiredPadRGB(idx, 16, 96, 20);
+            elseif col <= 11 then
+                F.setDesiredPadRGB(idx, 110, 76, 0);
+            else
+                F.setDesiredPadRGB(idx, 127, 24, 0);
+            end
+        else
+            F.setDesiredPadRGB(idx, 4, 4, 6);
+        end
+    end
+end
+
+function F.snapshotMpcPads()
+    for p = 1, 16 do
+        local ok, down = pcall(mpc.controlSurface.pads.IsPressed, p);
+        S.seqPrevMpcPadDown[p] = ok and (down == true) or false;
+    end
+end
+
+function F.pollMpcPadsForStepCapture()
+    if S.padMode ~= C.MODE_SEQ or S.seqHeldStep == nil then
+        return;
+    end
+    local pat = F.getSeqPattern();
+    local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+    for p = 1, 16 do
+        local okD, down = pcall(mpc.controlSurface.pads.IsPressed, p);
+        local isDown = okD and (down == true) or false;
+        if isDown and not S.seqPrevMpcPadDown[p] then
+            local okV, rawVel = pcall(mpc.controlSurface.pads.Velocity, p);
+            local vel = (okV and type(rawVel) == "number" and rawVel > 0.05) and F.clamp(rawVel, 0.1, 1.0) or 0.85;
+            if S.seqHeldStep.kind == "drum" then
+                local laneIdx = S.seqHeldStep.laneIdx;
+                local lane = pat.drum.lanes[laneIdx];
+                local st = lane.steps[S.seqHeldStep.col + 1];
+                local vp = F.clamp(curBank * 16 + (p - 1), 0, 127);
+                lane.padIdx = vp;
+                st.active = true;
+                st.vel = vel;
+                S.seqHeldStep.modified = true;
+                F.syncDrumLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("L%d %s V%d%%", laneIdx, F.getLanePadLabel(vp), math.floor(vel * 100 + 0.5)));
+            else
+                local col = S.seqHeldStep.col;
+                local st = pat.poly.steps[col + 1];
+                local midiNote = F.clamp(36 + curBank * 16 + (p - 1), 0, 127);
+                if not S.seqHeldStep.mpcCaptureStarted then
+                    st.customNotes = { midiNote };
+                    st.vel = vel;
+                    S.seqHeldStep.mpcCaptureStarted = true;
+                else
+                    local exists = false;
+                    for _, n in ipairs(st.customNotes) do
+                        if n == midiNote then
+                            exists = true;
+                            break;
+                        end
+                    end
+                    if not exists and #st.customNotes < 6 then
+                        st.customNotes[#st.customNotes + 1] = midiNote;
+                        table.sort(st.customNotes);
+                    end
+                end
+                st.active = true;
+                S.seqHeldStep.modified = true;
+                F.syncPolyEvents(pat);
+                F.showNotify(string.format("S%02d CHORD (%d)", col + 1, #st.customNotes));
+            end
+            F.refreshSeqPads();
+            S.oledDirty = true;
+        end
+        S.seqPrevMpcPadDown[p] = isDown;
+    end
+end
+
+function F.handleSeqPadPress(col, row)
+    local pat = F.getSeqPattern();
+    if F.isDrumTrack() then
+        local d = pat.drum;
+        local laneIdx = d.laneOffset + row + 1;
+        local lane = d.lanes[laneIdx];
+        d.activeLane = laneIdx;
+        if S.shiftHeld then
+            lane.length = col + 1;
+            F.syncDrumLaneEvents(pat, laneIdx);
+            F.showNotify(string.format("L%d LEN %d", laneIdx, lane.length));
+        elseif S.altHeld then
+            local st = lane.steps[col + 1];
+            st.active = true;
+            st.vel = (st.vel >= 0.90) and 0.55 or 1.0;
+            F.syncDrumLaneEvents(pat, laneIdx);
+            F.showNotify(string.format("L%d S%02d V%d%%", laneIdx, col + 1, math.floor(st.vel * 100 + 0.5)));
+        else
+            local st = lane.steps[col + 1];
+            local wasActive = st.active;
+            if not wasActive then
+                st.active = true;
+                F.syncDrumLaneEvents(pat, laneIdx);
+            end
+            S.seqHeldStep = {
+                kind = "drum",
+                row = row,
+                col = col,
+                laneIdx = laneIdx,
+                wasActive = wasActive,
+                modified = false,
+                mpcCaptureStarted = false,
+            };
+            F.snapshotMpcPads();
+            F.applyKnobMappings();
+        end
+        F.refreshRowLEDs();
+        F.refreshSeqPads();
+        S.oledDirty = true;
+        return;
+    end
+
+    -- Polyphonic Melodic / Chord Sequencer (PSEQ)
+    local p = pat.poly;
+    if row == 0 then
+        if S.shiftHeld then
+            p.length = col + 1;
+            F.syncPolyEvents(pat);
+            F.showNotify(string.format("POLY LEN %d", p.length));
+        elseif S.altHeld then
+            local st = p.steps[col + 1];
+            st.active = true;
+            st.gate = (st.gate > 100) and 90 or 115;
+            F.syncPolyEvents(pat);
+            F.showNotify(st.gate > 100 and "SLIDE ON" or "SLIDE OFF");
+        else
+            local st = p.steps[col + 1];
+            local wasActive = st.active;
+            if not wasActive then
+                st.active = true;
+                st.degree = p.brushDegree;
+                st.chord = p.brushChord;
+                st.inv = p.brushInv;
+                st.octave = p.octave;
+                st.vel = p.brushVel / 16.0;
+                st.gate = p.brushGate;
+                st.strum = p.brushStrum;
+                st.prob = p.brushProb;
+                st.customNotes = nil;
+                F.syncPolyEvents(pat);
+            end
+            S.seqHeldStep = {
+                kind = "poly",
+                row = 0,
+                col = col,
+                wasActive = wasActive,
+                modified = false,
+                mpcCaptureStarted = false,
+            };
+            F.snapshotMpcPads();
+            F.applyKnobMappings();
+        end
+    elseif row == 1 then
+        if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly" then
+            local st = p.steps[S.seqHeldStep.col + 1];
+            st.degree = col;
+            st.customNotes = nil;
+            st.active = true;
+            S.seqHeldStep.modified = true;
+            F.syncPolyEvents(pat);
+        else
+            p.brushDegree = col;
+        end
+        F.showNotify(string.format("DEG %d", col + 1));
+    elseif row == 2 then
+        local editStep = (S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly")
+            and p.steps[S.seqHeldStep.col + 1] or nil;
+        if col <= 7 then
+            if editStep then
+                editStep.chord = col + 1;
+                editStep.customNotes = nil;
+                editStep.active = true;
+                S.seqHeldStep.modified = true;
+                F.syncPolyEvents(pat);
+            else
+                p.brushChord = col + 1;
+            end
+            F.showNotify(C.SEQ_CHORD_NAMES[col + 1]);
+        elseif col <= 10 then
+            local inv = col - 8;
+            if editStep then
+                editStep.inv = inv;
+                editStep.customNotes = nil;
+                editStep.active = true;
+                S.seqHeldStep.modified = true;
+                F.syncPolyEvents(pat);
+            else
+                p.brushInv = inv;
+            end
+            F.showNotify("INV " .. tostring(inv));
+        elseif col == 11 or col == 12 then
+            local delta = (col == 11) and -1 or 1;
+            if editStep then
+                editStep.octave = F.clamp(editStep.octave + delta, 1, 6);
+                editStep.customNotes = nil;
+                editStep.active = true;
+                S.seqHeldStep.modified = true;
+                F.syncPolyEvents(pat);
+                F.showNotify("STEP OCT " .. tostring(editStep.octave));
+            else
+                p.octave = F.clamp(p.octave + delta, 1, 6);
+                F.showNotify("OCT " .. tostring(p.octave));
+            end
+        elseif col == 13 then
+            p.rootPc = (p.rootPc + 1) % 12;
+            F.syncPolyEvents(pat);
+            F.showNotify("ROOT " .. C.NOTE_NAMES[p.rootPc + 1]);
+        elseif col == 14 then
+            p.scaleIdx = (p.scaleIdx % #C.SEQ_SCALES) + 1;
+            F.syncPolyEvents(pat);
+            F.showNotify("SCALE " .. C.SEQ_SCALES[p.scaleIdx].name);
+        else
+            F.mutatePolyPattern(pat);
+        end
+    elseif row == 3 then
+        local velLevel = col + 1;
+        if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "poly" then
+            local st = p.steps[S.seqHeldStep.col + 1];
+            st.vel = velLevel / 16.0;
+            st.active = true;
+            S.seqHeldStep.modified = true;
+            F.syncPolyEvents(pat);
+        else
+            p.brushVel = velLevel;
+        end
+        F.showNotify(string.format("VEL %d%%", math.floor((velLevel / 16.0) * 100 + 0.5)));
+    end
+    F.refreshSeqPads();
+    S.oledDirty = true;
+end
+
+function F.handleSeqPadRelease(col, row)
+    if S.seqHeldStep == nil then
+        return;
+    end
+    if S.seqHeldStep.row ~= row or S.seqHeldStep.col ~= col then
+        return;
+    end
+    local held = S.seqHeldStep;
+    S.seqHeldStep = nil;
+
+    if held.wasActive and not held.modified then
+        local pat = F.getSeqPattern();
+        if held.kind == "drum" then
+            local laneIdx = held.laneIdx;
+            pat.drum.lanes[laneIdx].steps[held.col + 1].active = false;
+            F.syncDrumLaneEvents(pat, laneIdx);
+        else
+            pat.poly.steps[held.col + 1].active = false;
+            F.syncPolyEvents(pat);
+        end
+    end
+
+    F.applyKnobMappings();
+    F.refreshSeqPads();
+    S.oledDirty = true;
+end
+
 function F.handlePadPress(note)
     local _, col, row = F.padNoteToCoords(note);
     if S.padMode == C.MODE_CLIP then
@@ -1917,6 +2882,8 @@ function F.handlePadPress(note)
         F.handleTrackPad(col, row);
     elseif S.padMode == C.MODE_STEP then
         F.handleStepPad(col, row);
+    elseif S.padMode == C.MODE_SEQ then
+        F.handleSeqPadPress(col, row);
     end
 end
 
@@ -2001,6 +2968,67 @@ function F.handleRowButton(rowIdx)
             F.showNotify(nextTc and "TC ON" or "TC OFF");
         end
         F.refreshRowLEDs();
+        S.oledDirty = true;
+    elseif S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if F.isDrumTrack() then
+            local d = pat.drum;
+            local laneIdx = d.laneOffset + rowIdx + 1;
+            local lane = d.lanes[laneIdx];
+            d.activeLane = laneIdx;
+            if S.shiftHeld then
+                for s = 1, 16 do
+                    lane.steps[s].active = false;
+                end
+                lane.euclidIdx = 0;
+                F.syncDrumLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("L%d CLEARED", laneIdx));
+            elseif S.altHeld then
+                lane.euclidIdx = (lane.euclidIdx % #C.SEQ_EUCLID_HITS) + 1;
+                local hits = C.SEQ_EUCLID_HITS[lane.euclidIdx];
+                local mask = F.buildEuclideanMask(lane.length, hits);
+                for s = 1, lane.length do
+                    lane.steps[s].active = mask[s];
+                end
+                F.syncDrumLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("L%d EUC %d/%d", laneIdx, hits, lane.length));
+            else
+                F.showNotify(string.format("LANE %d (%s)", laneIdx, F.getLanePadLabel(lane.padIdx)));
+            end
+        else
+            local p = pat.poly;
+            if rowIdx == 0 then
+                p.gatePresetIdx = (p.gatePresetIdx % #C.SEQ_GATE_PRESETS) + 1;
+                p.brushGate = C.SEQ_GATE_PRESETS[p.gatePresetIdx];
+                F.showNotify(string.format("GATE %d%%", p.brushGate));
+            elseif rowIdx == 1 then
+                p.strumPresetIdx = (p.strumPresetIdx % #C.SEQ_STRUM_PRESETS) + 1;
+                p.brushStrum = C.SEQ_STRUM_PRESETS[p.strumPresetIdx];
+                F.showNotify(string.format("STRUM %dT", p.brushStrum));
+            elseif rowIdx == 2 then
+                if S.shiftHeld then
+                    for s = 1, 16 do
+                        p.steps[s].active = false;
+                        p.steps[s].customNotes = nil;
+                    end
+                    F.syncPolyEvents(pat);
+                    F.showNotify("POLY CLEARED");
+                else
+                    local nextLoop = not mpc.sequencer.Loop.value;
+                    mpc.sequencer.Loop.value = nextLoop;
+                    F.showNotify(nextLoop and "LOOP ON" or "LOOP OFF");
+                end
+            elseif rowIdx == 3 then
+                if S.shiftHeld then
+                    F.rotatePolyPattern(pat, 1);
+                    F.showNotify("POLY ROT +1");
+                else
+                    F.mutatePolyPattern(pat);
+                end
+            end
+        end
+        F.refreshRowLEDs();
+        F.refreshSeqPads();
         S.oledDirty = true;
     elseif S.padMode == C.MODE_DRUM then
         local targetBank = S.drumBankGroup * 4 + rowIdx;
@@ -2099,7 +3127,13 @@ function F.handleModeButton(note)
             F.setPadMode(S.lastPerformMode);
         end
     elseif note == C.NOTE_STEP then
-        F.setPadMode(C.MODE_STEP);
+        if S.padMode == C.MODE_STEP then
+            F.setPadMode(C.MODE_SEQ);
+        elseif S.padMode == C.MODE_SEQ then
+            F.setPadMode(C.MODE_STEP);
+        else
+            F.setPadMode(S.lastStepMode);
+        end
     elseif note == C.NOTE_DRUM then
         F.setPadMode(C.MODE_DRUM);
     elseif note == C.NOTE_NOTE then
@@ -2156,7 +3190,9 @@ end
 
 function F.handleTouchKnob(knobIdx)
     S.lastTouchedKnob = knobIdx + 1;
-    if S.knobMode ~= C.KNOB_MODE_QLINK then
+    if S.padMode == C.MODE_SEQ and S.seqHeldStep ~= nil then
+        S.activeParamName, S.activeParamValue = F.readSeqStepKnobDisplay(knobIdx);
+    elseif S.knobMode ~= C.KNOB_MODE_QLINK then
         S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(knobIdx);
     else
         local qIdx = S.qlinkBank * 4 + knobIdx;
@@ -2261,6 +3297,77 @@ function F.handleNavButton(note)
         end
         F.refreshNavLEDs();
         F.refreshStepPads();
+        S.oledDirty = true;
+        return;
+    end
+
+    if S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if note == C.NOTE_GRID_LEFT or note == C.NOTE_GRID_RIGHT then
+            local stepDir = (note == C.NOTE_GRID_RIGHT) and 1 or -1;
+            if S.shiftHeld then
+                if stepDir < 0 then
+                    F.getActiveAperture().BankLeft(1);
+                else
+                    F.getActiveAperture().BankRight(1);
+                end
+            elseif F.isDrumTrack() then
+                pat.drum.divIdx = F.clamp(pat.drum.divIdx + stepDir, 1, #C.SEQ_DIV_NAMES);
+                for l = 1, C.SEQ_DRUM_LANES do
+                    local ln = pat.drum.lanes[l];
+                    local hasActive = (#ln.eventHandles > 0);
+                    if not hasActive then
+                        for s = 1, 16 do
+                            if ln.steps[s].active then
+                                hasActive = true;
+                                break;
+                            end
+                        end
+                    end
+                    if hasActive then
+                        F.syncDrumLaneEvents(pat, l);
+                    end
+                end
+                F.showNotify("SEQ DIV " .. C.SEQ_DIV_NAMES[pat.drum.divIdx]);
+            else
+                pat.poly.divIdx = F.clamp(pat.poly.divIdx + stepDir, 1, #C.SEQ_DIV_NAMES);
+                F.syncPolyEvents(pat);
+                F.showNotify("SEQ DIV " .. C.SEQ_DIV_NAMES[pat.poly.divIdx]);
+            end
+        elseif note == C.NOTE_PAT_UP or note == C.NOTE_PAT_DOWN then
+            if F.isDrumTrack() then
+                local d = pat.drum;
+                if S.shiftHeld then
+                    local dir = (note == C.NOTE_PAT_UP) and 1 or -1;
+                    F.rotateDrumLane(pat, d.activeLane, dir);
+                    F.showNotify(string.format("L%d ROT %+d", d.activeLane, dir));
+                else
+                    local deltaOffset = (note == C.NOTE_PAT_UP) and -C.PAD_ROWS or C.PAD_ROWS;
+                    local maxOffset = C.SEQ_DRUM_LANES - C.PAD_ROWS;
+                    d.laneOffset = F.clamp(d.laneOffset + deltaOffset, 0, maxOffset);
+                    local visRow = (d.activeLane - 1) % C.PAD_ROWS;
+                    d.activeLane = d.laneOffset + visRow + 1;
+                    F.showNotify(string.format("LANES %d-%d (%s-%s)",
+                        d.laneOffset + 1, d.laneOffset + C.PAD_ROWS,
+                        F.getLanePadLabel(d.lanes[d.laneOffset + 1].padIdx),
+                        F.getLanePadLabel(d.lanes[d.laneOffset + C.PAD_ROWS].padIdx)));
+                end
+            else
+                local p = pat.poly;
+                local dir = (note == C.NOTE_PAT_UP) and 1 or -1;
+                if S.shiftHeld then
+                    p.rootPc = (p.rootPc + dir) % 12;
+                    F.syncPolyEvents(pat);
+                    F.showNotify("ROOT " .. C.NOTE_NAMES[p.rootPc + 1]);
+                else
+                    p.octave = F.clamp(p.octave + dir, 1, 6);
+                    F.showNotify("OCT " .. tostring(p.octave));
+                end
+            end
+        end
+        F.refreshRowLEDs();
+        F.refreshNavLEDs();
+        F.refreshSeqPads();
         S.oledDirty = true;
         return;
     end
@@ -2507,6 +3614,35 @@ function F.handleSelectEncoder(rawValue)
         end
         F.refreshNavLEDs();
         F.refreshStepPads();
+    elseif S.padMode == C.MODE_SEQ then
+        local pat = F.getSeqPattern();
+        if F.isDrumTrack() then
+            local laneIdx = pat.drum.activeLane;
+            local lane = pat.drum.lanes[laneIdx];
+            if S.shiftHeld then
+                lane.length = F.clamp(lane.length + delta, 1, 16);
+                F.syncDrumLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("L%d LEN %d", laneIdx, lane.length));
+            else
+                lane.padIdx = F.clamp(lane.padIdx + delta, 0, 127);
+                F.syncDrumLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("L%d %s", laneIdx, F.getLanePadLabel(lane.padIdx)));
+            end
+        else
+            local p = pat.poly;
+            if S.shiftHeld then
+                p.rootPc = (p.rootPc + delta) % 12;
+                F.syncPolyEvents(pat);
+                F.showNotify("ROOT " .. C.NOTE_NAMES[p.rootPc + 1]);
+            else
+                p.scaleIdx = ((p.scaleIdx - 1 + delta) % #C.SEQ_SCALES) + 1;
+                F.syncPolyEvents(pat);
+                F.showNotify("SCALE " .. C.SEQ_SCALES[p.scaleIdx].name);
+            end
+        end
+        F.refreshRowLEDs();
+        F.refreshNavLEDs();
+        F.refreshSeqPads();
     elseif S.padMode == C.MODE_DRUM then
         if S.shiftHeld then
             S.drumBankGroup = (S.drumBankGroup == 0) and 1 or 0;
@@ -2599,10 +3735,18 @@ function F.pollStateChanges()
         c.curName = curName;
         c.curIdx = curIdx;
         c.presetName = presetName;
+        if S.seqHeldStep ~= nil then
+            S.seqHeldStep = nil;
+            F.applyKnobMappings();
+        end
         if S.knobMode ~= C.KNOB_MODE_QLINK then
             S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
         end
-        if F.isNoteMode() then
+        if S.padMode == C.MODE_SEQ then
+            F.refreshRowLEDs();
+            F.refreshNavLEDs();
+            F.refreshSeqPads();
+        elseif F.isNoteMode() then
             F.refreshRowLEDs();
         end
         S.oledDirty = true;
@@ -2735,6 +3879,14 @@ function akaiFire.HandleMIDINoteOff(channel, note, velocity)
         return;
     end
 
+    if note >= C.FIRST_PAD_NOTE and note < C.FIRST_PAD_NOTE + C.NUM_PADS then
+        if S.padMode == C.MODE_SEQ then
+            local _, col, row = F.padNoteToCoords(note);
+            F.handleSeqPadRelease(col, row);
+        end
+        return;
+    end
+
     if note == C.NOTE_SHIFT then
         S.shiftHeld = false;
         if S.knobMode == C.KNOB_MODE_QLINK then
@@ -2784,6 +3936,14 @@ function akaiFire.HandleMIDICC(channel, cc, value)
         return;
     end
 
+    if S.padMode == C.MODE_SEQ and S.seqHeldStep ~= nil then
+        local knobIdx = S.knobIndexForCC[cc];
+        if knobIdx ~= nil then
+            F.handleSeqStepKnob(knobIdx, value);
+        end
+        return;
+    end
+
     if S.knobMode ~= C.KNOB_MODE_QLINK then
         local knobIdx = S.knobIndexForCC[cc];
         if knobIdx ~= nil then
@@ -2802,6 +3962,7 @@ function akaiFire.HandleTimer()
     end
 
     F.advanceLaneSelectMachine();
+    F.pollMpcPadsForStepCapture();
     F.pollStateChanges();
 
     if F.elapsedMs(S.lastBlinkTime) >= C.BLINK_PERIOD_MS then
@@ -2835,6 +3996,7 @@ function akaiFire.OnLoad()
     S.lastBlinkTime = now;
     S.lastOledSendTime = now;
     S.notifyStartTime = now;
+    S.seqRng = (now & 0x7FFFFFFF) + 1;
 
     -- Configure device-specific 16x4 clip matrix aperture
     local ap = akaiFire.clipMatrixAperture;
@@ -2864,7 +4026,7 @@ function akaiFire.OnLoad()
     F.pollStateChanges();
 
     -- Initial hardware sync (avoid ShowTUIFeedback while Preferences popup may own the UI)
-    S.notifyText = "FIRE READY V9";
+    S.notifyText = "FIRE READY V11";
     S.notifyStartTime = now;
     S.oledDirty = true;
     F.refreshAllLEDs();

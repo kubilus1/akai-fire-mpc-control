@@ -1021,7 +1021,9 @@
             <div class="pill-group" id="modeSwitchers">
               <button class="switch-pill active" data-mode="clip">Clip Matrix</button>
               <button class="switch-pill" data-mode="track">Track Control</button>
-              <button class="switch-pill" data-mode="step">Step Sequencer</button>
+              <button class="switch-pill" data-mode="step">Step Seq</button>
+              <button class="switch-pill" data-mode="dseq">Creative: Drum</button>
+              <button class="switch-pill" data-mode="pseq">Creative: Poly</button>
               <button class="switch-pill" data-mode="drum">64-Pad Drums</button>
               <button class="switch-pill" data-mode="note_4th">Note: 4ths</button>
               <button class="switch-pill" data-mode="note_piano">Note: Piano</button>
@@ -1378,6 +1380,27 @@
               <li><strong>Row 2 (Always-On Pad Select):</strong> Always selects the drum pad (<code>A01&ndash;H16</code>) via a fast <code>Main Mode</code> hop (preserving active step page bank). During <strong>REC / OVERDUB</strong> it safely pauses and resumes recording so zero ghost notes are recorded. Hold <kbd>ALT</kbd> to audition loudly. Row 1 stays active for Steps <code>1&ndash;16</code> even while recording; live velocity finger-drumming is one tap away on <strong>DRUM</strong>.</li>
               <li><strong>Row 3 &amp; Row 4:</strong> Row 3 selects Track (<code>1&ndash;16</code>); Row 4 is a <strong>16-level Velocity Bar</strong> (bright white = active, blue &rarr; green &rarr; amber &rarr; red).</li>
               <li><strong>Step Bank &amp; Drum Bank nav:</strong> <kbd>GRID ◄/►</kbd> switches MPC Step Sequencer banks <code>A&ndash;H</code> (the <code>&lt; &gt;</code> arrows next to <em>Time Div</em>; <kbd>SHIFT</kbd>: bank tracks by 16). <kbd>SOLO 1&ndash;2</kbd> jump full bars; <kbd>PAT ▲/▼</kbd> switches drum banks <code>A&ndash;H</code>. <kbd>SHIFT</kbd>+<kbd>SOLO 1&ndash;4</kbd> sets TC division.</li>
+            </ul>
+          </article>
+
+          <!-- 3B. CREATIVE SEQUENCER (DSEQ / PSEQ) -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>STEP (Red) &mdash; Track-Aware Creative Seq</h3>
+                <p class="muted" style="margin:0;">16-Lane Polyrhythmic Drum (<code>DSEQ</code>) &amp; Polyphonic Chord (<code>PSEQ</code>)</p>
+              </div>
+              <span class="badge badge-red">Red LED</span>
+            </div>
+
+            <div class="callout-note">
+              <strong>Auto-Adapts to Track Type:</strong> Writes real MPC MIDI events live into <strong>Grid View</strong> using <code>selectedClip.events</code> / <code>currentSequence.events</code>. Hold any step pad to p-lock with the 4 Fire knobs or tap <strong>MPC Live's own pads</strong> to stamp drum velocity or custom polyphonic chords.
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>On <code>Drum</code> Tracks (<code>DSEQ</code>):</strong> 16 drum lanes (default <code>A01&ndash;A16</code>) paged 4 rows at a time &times; 16 steps. <kbd>SHIFT</kbd>+pad sets per-lane polymetric length (<code>1&ndash;16</code>); <kbd>ALT</kbd>+pad toggles accent. Hold step + knobs = <strong>Vel · Prob · Ratchet (1&ndash;8) · Nudge</strong>. <kbd>ALT</kbd>+<kbd>SOLO 1&ndash;4</kbd> cycles Euclidean fills; <kbd>SHIFT</kbd>+<kbd>SOLO</kbd> clears lane.</li>
+              <li><strong>On <code>Plugin / Keygroup / MIDI</code> Tracks (<code>PSEQ</code>):</strong> Row 1 Steps (<kbd>SHIFT</kbd>: len, <kbd>ALT</kbd>: slide), Row 2 16 scale degrees, Row 3 Voicings (<code>1&ndash;8</code>) / Inv (<code>9&ndash;11</code>) / Oct / Root / Scale / Mutate, Row 4 Velocity Bar. Hold Row 1 step + knobs = <strong>Voicing · Strum · Gate (25&ndash;400%) · Prob</strong>.</li>
+              <li><strong>Resolution &amp; Nav:</strong> <kbd>GRID ◄/►</kbd> sets step div (<code>1/8 · 1/16 · 1/32</code>); <kbd>PAT ▲/▼</kbd> pages drum lanes <code>L1&ndash;4</code>&hellip;<code>L13&ndash;16</code> (<kbd>SHIFT</kbd>: rotate; <kbd>SELECT</kbd>: reassign pad) or poly octave (<kbd>SHIFT</kbd>: root key).</li>
             </ul>
           </article>
 
@@ -1994,6 +2017,8 @@ python3 tools/validate_script.py</pre>
         clip: { tag: 'CLIP', row3: 'N T1-16 S1-4', name: 'Clip Matrix Mode' },
         track: { tag: 'TRACK', row3: 'N T1-16 S1-4', name: 'Track Control Mode' },
         step: { tag: 'STEP', row3: 'PAD A01 B:A VEL 100%', name: 'Step Sequencer Mode' },
+        dseq: { tag: 'DSEQ', row3: 'L1 A01 LEN16 1/16', name: 'Creative Seq (Drum)' },
+        pseq: { tag: 'PSEQ', row3: 'C Minor O3 1/16', name: 'Creative Seq (Poly)' },
         drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode' },
         note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)' },
         note_piano: { tag: 'PIANO', row3: 'PNO A01-D03', name: 'Note Mode (Stacked Piano)' }
@@ -2081,8 +2106,8 @@ python3 tools/validate_script.py</pre>
         };
         if (part === 'mode_step') return {
           title: 'STEP Mode Button',
-          sub: 'Native MPC 16-Step Sequencer',
-          tap: 'Enters Step Seq and opens MPC Step Sequencer screen.',
+          sub: 'Orange = Native Step Seq · Red = Creative Seq (DSEQ/PSEQ)',
+          tap: 'Toggles Native MPC Step Seq (Step Sequencer screen) <-> Track-Aware Creative Seq (Grid View).',
           shift: 'Jumps MPC screen to Grid View.',
           alt: 'Jumps MPC screen to Track Mute.',
           hold: 'Restores your previous MPC screen on exit.'
@@ -2176,6 +2201,22 @@ python3 tools/validate_script.py</pre>
           alt: 'Row 1 auditions the selected drum pad loudly.',
           hold: 'Row 0 mirrors live MPC pad colours A01-A16.'
         };
+        if (m === 'dseq') return {
+          title: '64-Pad Matrix · 16-Lane Drum Poly Seq',
+          sub: 'Creative Sequencer on Drum tracks (Red STEP)',
+          tap: '4 visible lanes at a time from 16 drum lanes (A01-A16 default; PAT ▲/▼ pages L1-4..L13-16).',
+          shift: 'Sets per-lane polymetric loop length (1-16).',
+          alt: 'Toggles step accent velocity (100% / 55%).',
+          hold: 'Knobs = Vel · Prob · Ratchet · Nudge; tap MPC Live pad to assign & capture velocity.'
+        };
+        if (m === 'pseq') return {
+          title: '64-Pad Matrix · Polyphonic Chord Seq',
+          sub: 'Creative Sequencer on Plugin/Keygroup/MIDI tracks (Red STEP)',
+          tap: 'Row 0: Steps · Row 1: Scale degrees · Row 2: Voicings / Inv / Oct / Root / Scale / Mutate · Row 3: Velocity Bar.',
+          shift: 'Row 0 sets poly loop length (1-16).',
+          alt: 'Row 0 toggles 115% legato slide.',
+          hold: 'Row 0 + Knobs = Voicing · Strum · Gate · Prob; tap 1-6 MPC Live pads for custom chords.'
+        };
         if (m === 'drum') return {
           title: '64-Pad Matrix · Virtual Drum Pads',
           sub: '4 side-by-side 4×4 MPC banks (Orange DRUM)',
@@ -2231,7 +2272,7 @@ python3 tools/validate_script.py</pre>
           node.setAttribute('stroke', stroke);
         };
         setBtn('btnPerform', m === 'clip' ? '#422006' : (m === 'track' ? '#450a0a' : 'var(--hw-btn)'), m === 'clip' ? '#f97316' : (m === 'track' ? '#ef4444' : '#475569'));
-        setBtn('btnStep', m === 'step' ? '#422006' : 'var(--hw-btn)', m === 'step' ? '#f97316' : '#475569');
+        setBtn('btnStep', m === 'step' ? '#422006' : ((m === 'dseq' || m === 'pseq') ? '#450a0a' : 'var(--hw-btn)'), m === 'step' ? '#f97316' : ((m === 'dseq' || m === 'pseq') ? '#ef4444' : '#475569'));
         setBtn('btnDrum', m === 'drum' ? '#422006' : 'var(--hw-btn)', m === 'drum' ? '#f97316' : '#475569');
         setBtn('btnNote', m === 'note_4th' ? '#422006' : (m === 'note_piano' ? '#450a0a' : 'var(--hw-btn)'), m === 'note_4th' ? '#f97316' : (m === 'note_piano' ? '#ef4444' : '#475569'));
         setBtn('btnShift', state.mod === 'shift' ? '#422006' : 'var(--hw-btn)', state.mod === 'shift' ? '#f97316' : '#475569');
@@ -2277,6 +2318,31 @@ python3 tools/validate_script.py</pre>
                 else if (c === 3 || c === 7 || c === 11 || c === 15) { fill = '#334155'; label = ''; }
                 else { fill = '#161b24'; label = ''; }
               }
+            } else if (m === 'dseq') {
+              var dColors = ['#ef4444', '#f59e0b', '#0ea5e9', '#a855f7'];
+              var dPat = [[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],[0,0,1,0,0,1,0,0,0,0,1,0,0,0,0,0]];
+              var dLen = [16, 16, 16, 12][r];
+              if (c >= dLen) { fill = '#11151d'; label = ''; }
+              else if (c === 0 && dPat[r][c]) { fill = '#f8fafc'; label = 'A' + (r + 1); tFill = '#0b0f17'; }
+              else if (dPat[r][c]) { fill = dColors[r]; label = String(c + 1); tFill = '#0b0f17'; }
+              else if (c % 4 === 0) { fill = '#272f3d'; label = ''; }
+              else { fill = '#161b24'; label = ''; }
+            } else if (m === 'pseq') {
+              if (r === 0) { var pAct = [1,0,0,1,0,0,1,0,1,0,0,0,1,0,1,0][c]; fill = c === 0 ? '#f8fafc' : (c === 6 ? '#0ea5e9' : (c === 12 ? '#f97316' : (pAct ? '#9333ea' : (c % 4 === 0 ? '#271a38' : '#161b24')))); label = String(c + 1); tFill = (c === 0 || pAct) ? '#0b0f17' : '#94a3b8'; }
+              else if (r === 1) { fill = c === 2 ? '#f8fafc' : (c % 7 === 0 ? '#2563eb' : '#1e3a5f'); label = String(c + 1); tFill = c === 2 ? '#0b0f17' : '#cbd5e1'; }
+              else if (r === 2) {
+                if (c < 8) { fill = c === 2 ? '#f8fafc' : '#3b1d5e'; label = ['1','P5','TR','7','9','S2','S4','D2'][c]; tFill = c === 2 ? '#0b0f17' : '#e2e8f0'; }
+                else if (c < 11) { fill = c === 8 ? '#f8fafc' : '#154e63'; label = 'I' + (c - 8); tFill = c === 8 ? '#0b0f17' : '#e2e8f0'; }
+                else if (c === 11 || c === 12) { fill = '#9a3412'; label = c === 11 ? 'O-' : 'O+'; tFill = '#f8fafc'; }
+                else if (c === 13) { fill = '#1d4ed8'; label = 'RT'; tFill = '#f8fafc'; }
+                else if (c === 14) { fill = '#15803d'; label = 'SC'; tFill = '#f8fafc'; }
+                else { fill = '#a21caf'; label = 'MUT'; tFill = '#f8fafc'; }
+              } else {
+                var pvSel = 13;
+                if (c === pvSel) { fill = '#f8fafc'; label = '88%'; tFill = '#0b0f17'; }
+                else if (c < pvSel) { fill = c <= 4 ? '#0284c7' : (c <= 8 ? '#16a34a' : (c <= 11 ? '#d97706' : '#ea580c')); label = ''; }
+                else { fill = '#161b24'; label = ''; }
+              }
             } else if (m === 'drum') {
               var bank = Math.floor(c / 4);
               var num = (3 - r) * 4 + (c % 4) + 1;
@@ -2311,6 +2377,8 @@ python3 tools/validate_script.py</pre>
           clip: ['#22c55e', '#14532d', '#ef4444', '#2b313c'],
           track: ['#2b313c', '#2b313c', '#2b313c', '#2b313c'],
           step: state.mod === 'shift' ? ['#2b313c', '#22c55e', '#2b313c', '#2b313c'] : ['#2b313c', '#2b313c', '#22c55e', '#22c55e'],
+          dseq: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
+          pseq: ['#2b313c', '#2b313c', '#22c55e', '#ef4444'],
           drum: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
           note_4th: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
           note_piano: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444']
@@ -2335,7 +2403,7 @@ python3 tools/validate_script.py</pre>
           document.querySelectorAll('#modeSwitchers .switch-pill').forEach(function (b) {
             b.classList.remove('active', 'active-red');
           });
-          btn.classList.add((state.mode === 'track' || state.mode === 'note_piano') ? 'active-red' : 'active');
+          btn.classList.add((state.mode === 'track' || state.mode === 'note_piano' || state.mode === 'dseq' || state.mode === 'pseq') ? 'active-red' : 'active');
           renderFireDiagram();
         });
       });
