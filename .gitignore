@@ -1,0 +1,16 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+
+# Downloaded third-party inMusic MPC SDK files & local symlink
+tools/mpc-sdk/
+tools/check_controller_script.py
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.vscode/
+.idea/

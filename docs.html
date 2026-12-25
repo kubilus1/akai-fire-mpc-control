@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akai Fire for MPC Live (3.11+) — Visual Guide</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('akaiFireDocsTheme');
+        var dark = saved
+          ? saved === 'dark'
+          : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-subtle: #f1f5f9;
+      --surface: #ffffff;
+      --surface-elevated: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --slate: #334155;
+      --slate-bg: #f1f5f9;
+      --accent-red: #dc2626;
+      --accent-red-soft: #fef2f2;
+      --accent-red-border: #fecaca;
+      --accent-amber: #ea580c;
+      --accent-amber-soft: #fff7ed;
+      --accent-amber-border: #fed7aa;
+      --accent-blue: #2563eb;
+      --accent-blue-soft: #eff6ff;
+      --accent-green: #16a34a;
+      --accent-green-soft: #f0fdf4;
+      --header-bg: rgba(255, 255, 255, 0.9);
+      --code-bg: #f1f5f9;
+      --hw-shell: #1f242e;
+      --hw-shell-edge: #353d4d;
+      --hw-recess: #12161c;
+      --hw-btn: #2d3442;
+      --hw-btn-text: #cbd5e1;
+      --hw-label: #94a3b8;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b0f17;
+      --bg-subtle: #111827;
+      --surface: #131924;
+      --surface-elevated: #18202e;
+      --border: #262d3b;
+      --border-strong: #374151;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-soft: #94a3b8;
+      --slate: #94a3b8;
+      --slate-bg: #1e2636;
+      --accent-red: #ef4444;
+      --accent-red-soft: rgba(239, 68, 68, 0.14);
+      --accent-red-border: rgba(239, 68, 68, 0.38);
+      --accent-amber: #f97316;
+      --accent-amber-soft: rgba(249, 115, 22, 0.14);
+      --accent-amber-border: rgba(249, 115, 22, 0.4);
+      --accent-blue: #60a5fa;
+      --accent-blue-soft: rgba(59, 130, 246, 0.14);
+      --accent-green: #22c55e;
+      --accent-green-soft: rgba(34, 197, 94, 0.14);
+      --header-bg: rgba(11, 15, 23, 0.9);
+      --code-bg: #0f1520;
+      --hw-shell: #171b22;
+      --hw-shell-edge: #303848;
+      --hw-recess: #0c0f14;
+      --hw-btn: #252b37;
+      --hw-btn-text: #d1d5db;
+      --hw-label: #94a3b8;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 76px;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    code, kbd {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--slate-bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    kbd.key-orange {
+      background: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    kbd.key-red {
+      background: var(--accent-red-soft);
+      border-color: var(--accent-red-border);
+      color: var(--accent-red);
+    }
+
+    .container {
+      width: min(1220px, 100% - 32px);
+      margin-inline: auto;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      font-weight: 500;
+      font-size: 0.78rem;
+      color: var(--text-soft);
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+    }
+
+    .nav-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-pill {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-pill:hover {
+      background: var(--slate-bg);
+      color: var(--text);
+    }
+
+    .nav-pill.active {
+      background: var(--accent-red-soft);
+      border-color: var(--accent-red-border);
+      color: var(--accent-red);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      background: var(--slate-bg);
+    }
+
+    html[data-theme="dark"] .icon-moon,
+    html[data-theme="light"] .icon-sun {
+      display: none;
+    }
+
+    /* Sections */
+    section {
+      padding: 40px 0;
+    }
+
+    section + section {
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.9rem, 4vw, 2.75rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+      line-height: 1.3;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 1.02rem;
+      color: var(--text-muted);
+      max-width: 72ch;
+    }
+
+    .muted {
+      color: var(--text-soft);
+      font-size: 0.9rem;
+    }
+
+    /* Hero */
+    .hero {
+      padding-top: 38px;
+      padding-bottom: 34px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+    }
+
+    .badge-red {
+      background: var(--accent-red-soft);
+      border-color: var(--accent-red-border);
+      color: var(--accent-red);
+    }
+
+    .badge-amber {
+      background: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 26px;
+    }
+
+    .stat-card {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--slate-bg);
+      color: var(--slate);
+      flex-shrink: 0;
+    }
+
+    .stat-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+
+    /* Interactive Hardware Map */
+    .controls-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 16px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .control-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-soft);
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .switch-pill {
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .switch-pill:hover {
+      border-color: var(--slate);
+      color: var(--text);
+    }
+
+    .switch-pill.active {
+      background: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    .switch-pill.active-red {
+      background: var(--accent-red-soft);
+      border-color: var(--accent-red-border);
+      color: var(--accent-red);
+    }
+
+    .switch-pill.active-slate {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--bg);
+    }
+
+    .hardware-stage {
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+    }
+
+    .svg-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .fire-svg {
+      display: block;
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+    }
+
+    .hw-hotspot {
+      cursor: pointer;
+      outline: none;
+    }
+
+    .hw-hotspot:hover .hw-focus-ring,
+    .hw-hotspot:focus .hw-focus-ring,
+    .hw-hotspot.selected .hw-focus-ring {
+      opacity: 1;
+    }
+
+    .hw-focus-ring {
+      fill: none;
+      stroke: #f97316;
+      stroke-width: 2;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+
+    .inspector {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 2fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .inspector-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .inspector-sub {
+      font-size: 0.82rem;
+      color: var(--text-soft);
+      margin: 0;
+    }
+
+    .inspector-rows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .inspector-cell {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .inspector-cell-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-soft);
+      margin-bottom: 3px;
+    }
+
+    .inspector-cell-val {
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    /* Mode Visual Cards */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      padding: 20px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--hw-recess);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+    }
+
+    .card-bullets {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .card-bullets strong {
+      color: var(--text);
+    }
+
+    .callout-note {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--slate);
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .callout-amber {
+      background: var(--accent-amber-soft);
+      border-left-color: var(--accent-amber);
+    }
+
+    .callout-red {
+      background: var(--accent-red-soft);
+      border-left-color: var(--accent-red);
+    }
+
+    /* Knobs & OLED */
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-soft);
+      background: var(--bg-subtle);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* LED Bitmask Mini-Widget */
+    .bank-leds {
+      display: inline-grid;
+      grid-template-columns: repeat(2, 9px);
+      gap: 3px;
+      padding: 4px;
+      border-radius: 5px;
+      background: #0f1318;
+      border: 1px solid #303848;
+      vertical-align: middle;
+    }
+
+    .bank-led-dot {
+      width: 9px;
+      height: 5px;
+      border-radius: 1.5px;
+      background: #2b313c;
+    }
+
+    .bank-led-dot.on {
+      background: #f97316;
+      box-shadow: 0 0 6px rgba(249, 115, 22, 0.8);
+    }
+
+    /* Flowcharts & Shortcuts */
+    .flowchart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .shortcut-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .cap-card {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cap-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cap-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 10px;
+      min-width: 58px;
+      border-radius: 6px;
+      background: #1d232d;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: 1px solid #3b4454;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .cap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .cap-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 5px;
+    }
+
+    .cap-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .cap-row span:last-child {
+      text-align: right;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* Install Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .step-card {
+      padding: 18px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .step-card.warning {
+      border-color: var(--accent-red-border);
+      background: var(--accent-red-soft);
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-pill);
+      background: var(--slate-bg);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+
+    .step-card.warning .step-num {
+      background: var(--accent-red);
+      color: #ffffff;
+    }
+
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      overflow-x: auto;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    footer {
+      padding: 26px 0 40px;
+      border-top: 1px solid var(--border);
+      color: var(--text-soft);
+      font-size: 0.82rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 1024px) {
+      .stats-grid,
+      .steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .two-col,
+      .inspector {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .shortcut-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header-inner {
+        flex-wrap: wrap;
+      }
+      .nav-pills {
+        order: 3;
+        width: 100%;
+        padding-bottom: 2px;
+      }
+      .mode-grid,
+      .flowchart-grid,
+      .shortcut-cards,
+      .inspector-rows {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .stats-grid,
+      .steps-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hardware-stage {
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#overview">
+        <svg width="26" height="20" viewBox="0 0 26 20" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="25" height="19" rx="3.5" fill="#171b22" stroke="#475569"/>
+          <rect x="3" y="3.5" width="4" height="3" rx="0.8" fill="#f97316"/>
+          <rect x="8.3" y="3.5" width="4" height="3" rx="0.8" fill="#22c55e"/>
+          <rect x="13.6" y="3.5" width="4" height="3" rx="0.8" fill="#f97316"/>
+          <rect x="18.9" y="3.5" width="4" height="3" rx="0.8" fill="#ef4444"/>
+          <rect x="3" y="8.5" width="4" height="3" rx="0.8" fill="#334155"/>
+          <rect x="8.3" y="8.5" width="4" height="3" rx="0.8" fill="#f97316"/>
+          <rect x="13.6" y="8.5" width="4" height="3" rx="0.8" fill="#3b82f6"/>
+          <rect x="18.9" y="8.5" width="4" height="3" rx="0.8" fill="#334155"/>
+          <rect x="3" y="13.5" width="4" height="3" rx="0.8" fill="#ef4444"/>
+          <rect x="8.3" y="13.5" width="4" height="3" rx="0.8" fill="#334155"/>
+          <rect x="13.6" y="13.5" width="4" height="3" rx="0.8" fill="#22c55e"/>
+          <rect x="18.9" y="13.5" width="4" height="3" rx="0.8" fill="#f97316"/>
+        </svg>
+        <span>Akai Fire &times; MPC Live</span>
+        <span class="brand-sub">MPC 3.11+</span>
+      </a>
+
+      <nav class="nav-pills" aria-label="Documentation sections">
+        <a class="nav-pill active" href="#overview">Overview</a>
+        <a class="nav-pill" href="#hardware">Interactive Map</a>
+        <a class="nav-pill" href="#modes">Modes</a>
+        <a class="nav-pill" href="#knobs-oled">Knobs &amp; OLED</a>
+        <a class="nav-pill" href="#shortcuts">Shortcuts</a>
+        <a class="nav-pill" href="#install">Install</a>
+      </nav>
+
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">
+        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="overview" class="hero">
+      <div class="container">
+        <div class="hero-badges">
+          <span class="badge badge-amber">Akai Force Clip Workflow</span>
+          <span class="badge badge-red">MPC Live III 16-Step Strip</span>
+          <span class="badge">MPC X Q-Links &amp; Direct Modes</span>
+          <span class="badge">Native Lua 5.4 Script v1.0</span>
+        </div>
+        <h1>Akai Fire Companion Guide for MPC Live</h1>
+        <p class="lead">
+          Turns an Akai Fire USB controller into a dedicated companion surface for the original MPC Live running <strong>MPC 3.11.0+</strong>. Launch 16&times;4 clip matrices, step-sequence 16 steps left-to-right, play 64 drum pads or 4-row melodic grids, control Q-Links 1&ndash;16 and track/pad mix levels, and jump directly to flagship MPC screens with live OLED feedback.
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon" style="color: var(--accent-amber);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="17" y="4" width="4" height="4" rx="1"/>
+                <rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/>
+                <rect x="3" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/>
+              </svg>
+            </div>
+            <div>
+              <div class="stat-value">4 Buttons &middot; 5 Modes</div>
+              <div class="stat-label">Clip / Track toggle, Native Step, 64-Pad Drums, 4ths / Piano toggle</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="color: var(--accent-red);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="8" cy="12" r="4"/><path d="M8 8v4"/><circle cx="17" cy="12" r="4"/><path d="M17 12l2-2"/>
+              </svg>
+            </div>
+            <div>
+              <div class="stat-value">3 Knob Modes</div>
+              <div class="stat-label">Q-Links 1&ndash;16, Track Mix (Vol/Pan/Sends), and Pad/Layer Mix</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 9h8M6 13h12M6 16h5"/>
+              </svg>
+            </div>
+            <div>
+              <div class="stat-value">128&times;64 Live OLED</div>
+              <div class="stat-label">Mode, transport, BPM, track, touched parameter, and bank readout</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="stat-value">Direct Pad Routing</div>
+              <div class="stat-label">Low-latency virtual pads in Drum &amp; Note; clean Tap steps in Step Seq</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE HARDWARE MAP -->
+    <section id="hardware">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Interactive Surface Diagram</span>
+            <h2>Explore the Akai Fire Layout</h2>
+          </div>
+          <p class="muted">Switch modes, knob banks, or modifiers below, then click any hardware control to inspect its exact behavior.</p>
+        </div>
+
+        <div class="controls-toolbar">
+          <div class="control-group">
+            <span class="control-group-label">Pad Mode</span>
+            <div class="pill-group" id="modeSwitchers">
+              <button class="switch-pill active" data-mode="clip">Clip Matrix</button>
+              <button class="switch-pill" data-mode="track">Track Control</button>
+              <button class="switch-pill" data-mode="step">Step Sequencer</button>
+              <button class="switch-pill" data-mode="drum">64-Pad Drums</button>
+              <button class="switch-pill" data-mode="note_4th">Note: 4ths</button>
+              <button class="switch-pill" data-mode="note_piano">Note: Piano</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-group-label">Knob Mode</span>
+            <div class="pill-group" id="knobSwitchers">
+              <button class="switch-pill active-slate" data-knob="qlink">Q-Links 1&ndash;16</button>
+              <button class="switch-pill" data-knob="track_mix">Track Mix</button>
+              <button class="switch-pill" data-knob="pad_mix">Pad / Layer Mix</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-group-label">Modifier Preview</span>
+            <div class="pill-group" id="modSwitchers">
+              <button class="switch-pill active-slate" data-mod="normal">Normal</button>
+              <button class="switch-pill" data-mod="shift">SHIFT</button>
+              <button class="switch-pill" data-mod="alt">ALT</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hardware-stage">
+          <div class="svg-scroll">
+            <svg id="fireDiagram" class="fire-svg" viewBox="0 0 980 412" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive Akai Fire hardware controller diagram">
+              <!-- Outer Chassis -->
+              <rect x="8" y="8" width="964" height="396" rx="18" fill="var(--hw-shell)" stroke="var(--hw-shell-edge)" stroke-width="2"/>
+              <rect x="22" y="20" width="936" height="92" rx="10" fill="var(--hw-recess)" stroke="#29303d"/>
+              <rect x="22" y="124" width="936" height="202" rx="10" fill="var(--hw-recess)" stroke="#29303d"/>
+              <rect x="22" y="338" width="936" height="54" rx="10" fill="var(--hw-recess)" stroke="#29303d"/>
+
+              <!-- TOP BAR: BANK + LEDs -->
+              <g class="hw-hotspot" data-part="bank" tabindex="0" role="button" aria-label="BANK button and LEDs">
+                <rect class="hw-focus-ring" x="36" y="28" width="84" height="76" rx="8"/>
+                <rect id="ledBankCh" x="48" y="40" width="22" height="9" rx="2" fill="#f97316"/>
+                <rect id="ledBankMix" x="76" y="40" width="22" height="9" rx="2" fill="#2b313c"/>
+                <rect id="ledBankU1" x="48" y="54" width="22" height="9" rx="2" fill="#2b313c"/>
+                <rect id="ledBankU2" x="76" y="54" width="22" height="9" rx="2" fill="#2b313c"/>
+                <text x="59" y="37" fill="#64748b" font-size="7.5" text-anchor="middle" font-family="ui-monospace, monospace">CH</text>
+                <text x="87" y="37" fill="#64748b" font-size="7.5" text-anchor="middle" font-family="ui-monospace, monospace">MIX</text>
+                <text x="59" y="72" fill="#64748b" font-size="7.5" text-anchor="middle" font-family="ui-monospace, monospace">U1</text>
+                <text x="87" y="72" fill="#64748b" font-size="7.5" text-anchor="middle" font-family="ui-monospace, monospace">U2</text>
+                <rect x="46" y="79" width="54" height="20" rx="5" fill="var(--hw-btn)" stroke="#475569"/>
+                <text x="73" y="92" fill="#e2e8f0" font-size="9.5" font-weight="700" text-anchor="middle" font-family="sans-serif">BANK</text>
+              </g>
+
+              <!-- TOP BAR: 4 Capacitive Knobs -->
+              <g class="hw-hotspot" data-part="knobs" tabindex="0" role="button" aria-label="Knobs 1 through 4">
+                <rect class="hw-focus-ring" x="128" y="28" width="268" height="76" rx="8"/>
+                <g transform="translate(162, 62)">
+                  <circle r="22" fill="#202632" stroke="#475569" stroke-width="2"/>
+                  <line x1="0" y1="-20" x2="0" y2="-7" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/>
+                  <text id="knobLbl1" y="35" fill="#cbd5e1" font-size="8.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">QL 1</text>
+                </g>
+                <g transform="translate(228, 62)">
+                  <circle r="22" fill="#202632" stroke="#475569" stroke-width="2"/>
+                  <line x1="0" y1="-20" x2="0" y2="-7" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" transform="rotate(-35)"/>
+                  <text id="knobLbl2" y="35" fill="#cbd5e1" font-size="8.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">QL 2</text>
+                </g>
+                <g transform="translate(294, 62)">
+                  <circle r="22" fill="#202632" stroke="#475569" stroke-width="2"/>
+                  <line x1="0" y1="-20" x2="0" y2="-7" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" transform="rotate(42)"/>
+                  <text id="knobLbl3" y="35" fill="#cbd5e1" font-size="8.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">QL 3</text>
+                </g>
+                <g transform="translate(360, 62)">
+                  <circle r="22" fill="#202632" stroke="#475569" stroke-width="2"/>
+                  <line x1="0" y1="-20" x2="0" y2="-7" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" transform="rotate(18)"/>
+                  <text id="knobLbl4" y="35" fill="#cbd5e1" font-size="8.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">QL 4</text>
+                </g>
+              </g>
+
+              <!-- TOP BAR: 128x64 Simulated OLED -->
+              <g class="hw-hotspot" data-part="oled" tabindex="0" role="button" aria-label="128 by 64 OLED screen">
+                <rect class="hw-focus-ring" x="408" y="27" width="184" height="78" rx="8"/>
+                <rect x="415" y="33" width="170" height="66" rx="5" fill="#05070a" stroke="#475569" stroke-width="1.5"/>
+                <text id="oledRow0L" x="423" y="47" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">CLIP  &gt;</text>
+                <text id="oledRow0R" x="577" y="47" fill="#e2e8f0" font-size="10" text-anchor="end" font-family="ui-monospace, monospace">120.0 BPM</text>
+                <line x1="419" y1="52" x2="581" y2="52" stroke="#64748b" stroke-width="1"/>
+                <text id="oledRow1" x="423" y="66" fill="#f8fafc" font-size="10.5" font-weight="600" font-family="ui-monospace, monospace">T1 DRUMS MAIN</text>
+                <text id="oledRow2" x="423" y="80" fill="#cbd5e1" font-size="10" font-family="ui-monospace, monospace">QL 1-4 CUTOFF</text>
+                <text id="oledRow3" x="423" y="93" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, monospace">N T1-16 S1-4</text>
+              </g>
+
+              <!-- TOP BAR: SELECT Encoder -->
+              <g class="hw-hotspot" data-part="select" tabindex="0" role="button" aria-label="SELECT encoder">
+                <rect class="hw-focus-ring" x="606" y="28" width="76" height="76" rx="8"/>
+                <circle cx="644" cy="60" r="24" fill="#202632" stroke="#64748b" stroke-width="2"/>
+                <circle cx="644" cy="60" r="14" fill="#171b22" stroke="#374151"/>
+                <text x="644" y="97" fill="#e2e8f0" font-size="9.5" font-weight="700" text-anchor="middle" font-family="sans-serif">SELECT</text>
+              </g>
+
+              <!-- TOP BAR: BROWSER -->
+              <g class="hw-hotspot" data-part="browser" tabindex="0" role="button" aria-label="BROWSER button">
+                <rect class="hw-focus-ring" x="692" y="34" width="76" height="64" rx="8"/>
+                <rect x="700" y="46" width="60" height="32" rx="6" fill="var(--hw-btn)" stroke="#64748b"/>
+                <text x="730" y="65" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle" font-family="sans-serif">BROWSER</text>
+                <text x="730" y="90" fill="#64748b" font-size="7.5" text-anchor="middle" font-family="ui-monospace, monospace">S:SOUNDS</text>
+              </g>
+
+              <!-- TOP BAR: PAT UP/DOWN -->
+              <g class="hw-hotspot" data-part="patnav" tabindex="0" role="button" aria-label="PATTERN UP and DOWN buttons">
+                <rect class="hw-focus-ring" x="778" y="28" width="84" height="76" rx="8"/>
+                <rect x="787" y="36" width="66" height="26" rx="5" fill="var(--hw-btn)" stroke="#ef4444" stroke-width="1.2"/>
+                <text x="820" y="52" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle" font-family="sans-serif">PAT ▲</text>
+                <rect x="787" y="68" width="66" height="26" rx="5" fill="var(--hw-btn)" stroke="#ef4444" stroke-width="1.2"/>
+                <text x="820" y="84" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle" font-family="sans-serif">PAT ▼</text>
+              </g>
+
+              <!-- TOP BAR: GRID LEFT/RIGHT -->
+              <g class="hw-hotspot" data-part="gridnav" tabindex="0" role="button" aria-label="GRID LEFT and RIGHT buttons">
+                <rect class="hw-focus-ring" x="868" y="28" width="80" height="76" rx="8"/>
+                <rect x="875" y="46" width="31" height="32" rx="5" fill="var(--hw-btn)" stroke="#ef4444" stroke-width="1.2"/>
+                <text x="890.5" y="65" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">◄</text>
+                <rect x="910" y="46" width="31" height="32" rx="5" fill="var(--hw-btn)" stroke="#ef4444" stroke-width="1.2"/>
+                <text x="925.5" y="65" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">►</text>
+                <text x="908" y="92" fill="#94a3b8" font-size="8" font-weight="700" text-anchor="middle" font-family="sans-serif">GRID</text>
+              </g>
+
+              <!-- LEFT COLUMN: SOLO 1-4 + Rect LEDs -->
+              <g class="hw-hotspot" data-part="solo" tabindex="0" role="button" aria-label="SOLO row buttons 1 through 4">
+                <rect class="hw-focus-ring" x="28" y="132" width="66" height="186" rx="8"/>
+                <circle id="soloBtn0" cx="50" cy="156" r="12" fill="var(--hw-btn)" stroke="#22c55e" stroke-width="1.5"/>
+                <text x="50" y="159.5" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle">1</text>
+                <rect id="soloRect0" x="68" y="148" width="18" height="16" rx="3" fill="#22c55e"/>
+
+                <circle id="soloBtn1" cx="50" cy="202" r="12" fill="var(--hw-btn)" stroke="#22c55e" stroke-width="1.5"/>
+                <text x="50" y="205.5" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle">2</text>
+                <rect id="soloRect1" x="68" y="194" width="18" height="16" rx="3" fill="#14532d"/>
+
+                <circle id="soloBtn2" cx="50" cy="248" r="12" fill="var(--hw-btn)" stroke="#22c55e" stroke-width="1.5"/>
+                <text x="50" y="251.5" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle">3</text>
+                <rect id="soloRect2" x="68" y="240" width="18" height="16" rx="3" fill="#2b313c"/>
+
+                <circle id="soloBtn3" cx="50" cy="294" r="12" fill="var(--hw-btn)" stroke="#22c55e" stroke-width="1.5"/>
+                <text x="50" y="297.5" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle">4</text>
+                <rect id="soloRect3" x="68" y="286" width="18" height="16" rx="3" fill="#2b313c"/>
+              </g>
+
+              <!-- 4x16 RGB PAD MATRIX (populated dynamically by JS) -->
+              <g class="hw-hotspot" data-part="pads" tabindex="0" role="button" aria-label="64 RGB pad matrix">
+                <rect class="hw-focus-ring" x="98" y="132" width="852" height="186" rx="8"/>
+                <g id="padMatrixGroup"></g>
+              </g>
+
+              <!-- BOTTOM BAR: Mode buttons -->
+              <g class="hw-hotspot" data-part="mode_step" tabindex="0" role="button" aria-label="STEP button">
+                <rect class="hw-focus-ring" x="34" y="344" width="76" height="42" rx="6"/>
+                <rect id="btnStep" x="40" y="350" width="64" height="30" rx="5" fill="var(--hw-btn)" stroke="#475569" stroke-width="1.5"/>
+                <text x="72" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">STEP</text>
+              </g>
+              <g class="hw-hotspot" data-part="mode_note" tabindex="0" role="button" aria-label="NOTE button">
+                <rect class="hw-focus-ring" x="114" y="344" width="76" height="42" rx="6"/>
+                <rect id="btnNote" x="120" y="350" width="64" height="30" rx="5" fill="var(--hw-btn)" stroke="#475569" stroke-width="1.5"/>
+                <text x="152" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">NOTE</text>
+              </g>
+              <g class="hw-hotspot" data-part="mode_drum" tabindex="0" role="button" aria-label="DRUM button">
+                <rect class="hw-focus-ring" x="194" y="344" width="76" height="42" rx="6"/>
+                <rect id="btnDrum" x="200" y="350" width="64" height="30" rx="5" fill="var(--hw-btn)" stroke="#475569" stroke-width="1.5"/>
+                <text x="232" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">DRUM</text>
+              </g>
+              <g class="hw-hotspot" data-part="mode_perform" tabindex="0" role="button" aria-label="PERFORM button">
+                <rect class="hw-focus-ring" x="274" y="344" width="88" height="42" rx="6"/>
+                <rect id="btnPerform" x="280" y="350" width="76" height="30" rx="5" fill="#422006" stroke="#f97316" stroke-width="1.8"/>
+                <text x="318" y="368" fill="#fdba74" font-size="9.5" font-weight="700" text-anchor="middle">PERFORM</text>
+              </g>
+
+              <!-- Modifiers -->
+              <g class="hw-hotspot" data-part="shift" tabindex="0" role="button" aria-label="SHIFT button">
+                <rect class="hw-focus-ring" x="394" y="344" width="76" height="42" rx="6"/>
+                <rect id="btnShift" x="400" y="350" width="64" height="30" rx="5" fill="var(--hw-btn)" stroke="#475569" stroke-width="1.5"/>
+                <text x="432" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">SHIFT</text>
+              </g>
+              <g class="hw-hotspot" data-part="alt" tabindex="0" role="button" aria-label="ALT button">
+                <rect class="hw-focus-ring" x="474" y="344" width="76" height="42" rx="6"/>
+                <rect id="btnAlt" x="480" y="350" width="64" height="30" rx="5" fill="var(--hw-btn)" stroke="#475569" stroke-width="1.5"/>
+                <text x="512" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">ALT</text>
+              </g>
+
+              <!-- Transport -->
+              <g class="hw-hotspot" data-part="pattern" tabindex="0" role="button" aria-label="PATTERN/SONG button">
+                <rect class="hw-focus-ring" x="596" y="344" width="90" height="42" rx="6"/>
+                <rect x="602" y="350" width="78" height="30" rx="5" fill="var(--hw-btn)" stroke="#22c55e" stroke-width="1.2"/>
+                <text x="641" y="368" fill="#f8fafc" font-size="8.8" font-weight="700" text-anchor="middle">PAT / SONG</text>
+              </g>
+              <g class="hw-hotspot" data-part="play" tabindex="0" role="button" aria-label="PLAY button">
+                <rect class="hw-focus-ring" x="692" y="344" width="78" height="42" rx="6"/>
+                <rect x="698" y="350" width="66" height="30" rx="5" fill="#14532d" stroke="#22c55e" stroke-width="1.5"/>
+                <text x="731" y="368" fill="#86efac" font-size="9.5" font-weight="700" text-anchor="middle">PLAY</text>
+              </g>
+              <g class="hw-hotspot" data-part="stop" tabindex="0" role="button" aria-label="STOP button">
+                <rect class="hw-focus-ring" x="776" y="344" width="78" height="42" rx="6"/>
+                <rect x="782" y="350" width="66" height="30" rx="5" fill="var(--hw-btn)" stroke="#f97316" stroke-width="1.4"/>
+                <text x="815" y="368" fill="#f8fafc" font-size="9.5" font-weight="700" text-anchor="middle">STOP</text>
+              </g>
+              <g class="hw-hotspot" data-part="rec" tabindex="0" role="button" aria-label="REC button">
+                <rect class="hw-focus-ring" x="860" y="344" width="84" height="42" rx="6"/>
+                <rect x="866" y="350" width="72" height="30" rx="5" fill="#450a0a" stroke="#ef4444" stroke-width="1.6"/>
+                <text x="902" y="368" fill="#fca5a5" font-size="9.5" font-weight="700" text-anchor="middle">REC</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="inspector" id="inspectorPanel">
+            <div>
+              <h3 class="inspector-title" id="inspTitle">64-Pad Matrix</h3>
+              <p class="inspector-sub" id="inspSub">Clip Matrix Mode &middot; Click any button on the Fire diagram to inspect it.</p>
+            </div>
+            <div class="inspector-rows">
+              <div class="inspector-cell">
+                <div class="inspector-cell-label">Tap / Turn</div>
+                <div class="inspector-cell-val" id="inspTap">Launch clip slot in the 16&times;4 Force matrix aperture.</div>
+              </div>
+              <div class="inspector-cell">
+                <div class="inspector-cell-label">SHIFT</div>
+                <div class="inspector-cell-val" id="inspShift">With ALT: create or delete clip slot (Normal matrix).</div>
+              </div>
+              <div class="inspector-cell">
+                <div class="inspector-cell-label">ALT</div>
+                <div class="inspector-cell-val" id="inspAlt">Select clip &amp; track without launching playback.</div>
+              </div>
+              <div class="inspector-cell">
+                <div class="inspector-cell-label">Hold Combo</div>
+                <div class="inspector-cell-val" id="inspHold">Hold REC + Tap Pad: arm &amp; overdub clip. Hold STOP + Tap Pad: stop track clips.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANNOTATED MODE GUIDES -->
+    <section id="modes">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Pad Grid Modes</span>
+            <h2>Visual Guide to Every Mode</h2>
+          </div>
+          <p class="muted">Four hardware mode buttons drive five streamlined workflows inspired by Akai Force, MPC Live III, and MPC X.</p>
+        </div>
+
+        <div class="mode-grid">
+          <!-- 1. CLIP MATRIX -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>PERFORM &mdash; Clip Matrix</h3>
+                <p class="muted" style="margin:0;">16 tracks &times; 4 scenes &middot; auto-jumps MPC screen to Clip Matrix</p>
+              </div>
+              <span class="badge badge-amber">Orange LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Clip Matrix 16 by 4 pad layout">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">SCENES (SOLO 1-4)</text>
+              <text x="120" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">TRACKS 1-16 (SCROLL WITH GRID ◄/► · SCENES WITH PAT ▲/▼)</text>
+              <!-- Scene launch pills -->
+              <rect x="12" y="28" width="88" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
+              <text x="56" y="43" fill="#bbf7d0" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 1</text>
+              <rect x="12" y="59" width="88" height="24" rx="5" fill="#1e293b" stroke="#475569"/>
+              <text x="56" y="74" fill="#cbd5e1" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 2</text>
+              <rect x="12" y="90" width="88" height="24" rx="5" fill="#450a0a" stroke="#ef4444"/>
+              <text x="56" y="105" fill="#fecaca" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 3</text>
+              <rect x="12" y="121" width="88" height="24" rx="5" fill="#1e293b" stroke="#334155"/>
+              <text x="56" y="136" fill="#94a3b8" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 4</text>
+              <!-- Mini 16x4 Grid -->
+              <g id="miniClipGrid"></g>
+            </svg>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>Playing (bright) / Queued (blink)</span>
+              <span class="legend-item"><span class="swatch" style="background:#475569"></span>Stopped Clip (dim)</span>
+              <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Recording</span>
+              <span class="legend-item"><span class="swatch" style="background:#f97316"></span>Overdubbing</span>
+              <span class="legend-item"><span class="swatch" style="background:#450a0a"></span>Empty (Track Armed)</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Smart screen jump:</strong> Entering Clip Matrix switches MPC to <code>"Clip Matrix"</code>. Tapping <kbd class="key-orange">PERFORM</kbd> from another screen brings MPC back to Clip Matrix first; tapping it again while there toggles <strong>Track Control</strong>.</li>
+              <li><strong>Overdub-first capture:</strong> Hold <kbd class="key-red">REC</kbd> + tap any pad to arm the track &amp; queue Overdub (add <kbd>SHIFT</kbd> for fresh Record). Hold <kbd class="key-orange">STOP</kbd> + tap to stop that track's clips.</li>
+              <li><strong>Scene tools:</strong> <kbd>ALT</kbd> + <kbd>SOLO 1&ndash;4</kbd> captures a new scene row (<code>InsertRowAndCapture</code>). <kbd>SHIFT</kbd> + <kbd>ALT</kbd> + pad creates or deletes a clip.</li>
+            </ul>
+          </article>
+
+          <!-- 2. TRACK CONTROL -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>PERFORM (Toggle) &mdash; Track Control</h3>
+                <p class="muted" style="margin:0;">Force / MPC X 16-track strip &middot; toggle on PERFORM</p>
+              </div>
+              <span class="badge badge-red">Red LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Track Control 4 row layout">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">ROW / SOLO 1-4</text>
+              <text x="120" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">VISIBLE 16 TRACKS (PAT ▲/▼ SCROLLS SCENES · GRID ◄/► TRACKS)</text>
+              <rect x="12" y="28" width="96" height="24" rx="5" fill="#1e293b" stroke="#94a3b8"/>
+              <text x="60" y="43" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SELECT · STOP ALL</text>
+              <rect x="12" y="59" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
+              <text x="60" y="74" fill="#bbf7d0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">MUTE · UNMUTE</text>
+              <rect x="12" y="90" width="96" height="24" rx="5" fill="#1e3a8a" stroke="#60a5fa"/>
+              <text x="60" y="105" fill="#bfdbfe" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO · UNSOLO</text>
+              <rect x="12" y="121" width="96" height="24" rx="5" fill="#450a0a" stroke="#ef4444"/>
+              <text x="60" y="136" fill="#fecaca" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">ARM · DISARM</text>
+              <g id="miniTrackGrid"></g>
+            </svg>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#f8fafc"></span>Selected Track</span>
+              <span class="legend-item"><span class="swatch" style="background:#16a34a"></span>Active / <span class="swatch" style="background:#9a3412; margin-left:3px;"></span>Muted</span>
+              <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Soloed</span>
+              <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Record Armed</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Instant bulk resets:</strong> <kbd>SOLO 1</kbd> stops all clips; <kbd>SOLO 2</kbd> unmutes, <kbd>SOLO 3</kbd> unsolos, and <kbd>SOLO 4</kbd> disarms all 16 visible tracks.</li>
+              <li><strong>Per-track clip stop:</strong> Hold <kbd>ALT</kbd> and tap any column to stop clips playing on that track.</li>
+              <li><strong>Consistent navigation:</strong> <kbd>PAT ▲/▼</kbd> scrolls scenes (never steals track selection from <kbd>SELECT</kbd> or <kbd>ALT</kbd>+<kbd>GRID ◄/►</kbd>).</li>
+            </ul>
+          </article>
+
+          <!-- 3. STEP SEQUENCER -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>STEP &mdash; Native MPC 16-Step Sequencer</h3>
+                <p class="muted" style="margin:0;">Auto-opens Step Sequencer &middot; restores previous screen on exit</p>
+              </div>
+              <span class="badge badge-amber">Orange LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Native 16-Step Sequencer layout">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">SOLO 1-4</text>
+              <text x="120" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">STEPS 1-16 (A01-A16) · LANE · TRACK · 16-LEVEL VELOCITY BAR</text>
+              <rect x="12" y="28" width="96" height="24" rx="5" fill="#1e293b" stroke="#64748b"/>
+              <text x="60" y="43" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BAR ◄ (1/8)</text>
+              <rect x="12" y="59" width="96" height="24" rx="5" fill="#1e293b" stroke="#64748b"/>
+              <text x="60" y="74" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BAR ► (1/16)</text>
+              <rect x="12" y="90" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
+              <text x="60" y="105" fill="#bbf7d0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LOOP (1/16T)</text>
+              <rect x="12" y="121" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
+              <text x="60" y="136" fill="#bbf7d0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">TC ON (1/32)</text>
+              <g id="miniStepGrid"></g>
+            </svg>
+
+            <div class="callout-note callout-amber">
+              <strong>Row 1 Velocity-Aware Steps:</strong> Sends <code>pads.Press(1..16, vel)</code> / <code>Release</code> at the level chosen on <strong>Row 4</strong> (6%&ndash;100%). Keep MPC's Step Sequencer velocity on <em>As Played</em> (Full Level off).
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Row 2 (Always-On Pad Select):</strong> Always selects the drum pad (<code>A01&ndash;H16</code>) via a fast <code>Main Mode</code> hop (preserving active step page bank). During <strong>REC / OVERDUB</strong> it safely pauses and resumes recording so zero ghost notes are recorded. Hold <kbd>ALT</kbd> to audition loudly. Row 1 stays active for Steps <code>1&ndash;16</code> even while recording; live velocity finger-drumming is one tap away on <strong>DRUM</strong>.</li>
+              <li><strong>Row 3 &amp; Row 4:</strong> Row 3 selects Track (<code>1&ndash;16</code>); Row 4 is a <strong>16-level Velocity Bar</strong> (bright white = active, blue &rarr; green &rarr; amber &rarr; red).</li>
+              <li><strong>Step Bank &amp; Drum Bank nav:</strong> <kbd>GRID ◄/►</kbd> switches MPC Step Sequencer banks <code>A&ndash;H</code> (the <code>&lt; &gt;</code> arrows next to <em>Time Div</em>; <kbd>SHIFT</kbd>: bank tracks by 16). <kbd>SOLO 1&ndash;2</kbd> jump full bars; <kbd>PAT ▲/▼</kbd> switches drum banks <code>A&ndash;H</code>. <kbd>SHIFT</kbd>+<kbd>SOLO 1&ndash;4</kbd> sets TC division.</li>
+            </ul>
+          </article>
+
+          <!-- 4. DRUM -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>DRUM &mdash; 64-Pad Virtual Pads</h3>
+                <p class="muted" style="margin:0;">Direct low-latency mapping &middot; 4 MPC pad banks side-by-side</p>
+              </div>
+              <span class="badge badge-amber">Orange LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="64-Pad Drum bank layout">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">BANKS A-D (OR E-H VIA PAT ▲/▼) · BOTTOM-TO-TOP MPC NUMBERING</text>
+              <g id="miniDrumGrid"></g>
+              <text x="68" y="155" fill="#fdba74" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BANK A (ACTIVE)</text>
+              <text x="199" y="155" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BANK B</text>
+              <text x="330" y="155" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BANK C</text>
+              <text x="461" y="155" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BANK D</text>
+            </svg>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#f97316"></span>Active MPC Bank colour mirror</span>
+              <span class="legend-item"><span class="swatch" style="background:#334155"></span>Inactive bank pads</span>
+              <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>SOLO 1&ndash;4 picks active bank</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Instant 64-pad reach:</strong> Play four full 4&times;4 MPC banks simultaneously without bank-switching mid-groove.</li>
+              <li><strong>Fast bank swaps:</strong> <kbd>PAT ▲/▼</kbd> toggles <code>A&ndash;D &harr; E&ndash;H</code>. <kbd>GRID ◄/►</kbd> or <kbd>SELECT</kbd> steps bank-by-bank through <code>A&ndash;H</code>.</li>
+              <li><strong>Pad colours mirrored live:</strong> Reads <code>pads.virtual[0..127].Colour</code> so your MPC kit colours stay in sync on the Fire.</li>
+            </ul>
+          </article>
+
+          <!-- 5. NOTE: ISOMORPHIC 4THS -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>NOTE &mdash; Isomorphic 4ths</h3>
+                <p class="muted" style="margin:0;">Consistent guitar/Push-style shapes &middot; starts at A01 (lowest register)</p>
+              </div>
+              <span class="badge badge-amber">Orange LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Isomorphic 4ths note grid">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">ROW STEP = +5 SEMITONES (PERFECT 4TH) · COL STEP = +1 SEMITONE</text>
+              <g id="mini4thGrid"></g>
+              <text x="16" y="47" fill="#cbd5e1" font-size="8.5" font-family="ui-monospace, monospace">+15</text>
+              <text x="16" y="78" fill="#cbd5e1" font-size="8.5" font-family="ui-monospace, monospace">+10</text>
+              <text x="16" y="109" fill="#cbd5e1" font-size="8.5" font-family="ui-monospace, monospace">+5</text>
+              <text x="16" y="140" fill="#60a5fa" font-size="8.5" font-weight="700" font-family="ui-monospace, monospace">+0</text>
+            </svg>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#2563eb"></span>C Root Notes</span>
+              <span class="legend-item"><span class="swatch" style="background:#6b21a8"></span>Sharps / Flats</span>
+              <span class="legend-item"><span class="swatch" style="background:#94a3b8"></span>Natural Keys</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Reach bass &amp; leads:</strong> Starts at virtual pad <code>A01</code> (index 0) and spans 30 semitones upward from bottom-left to top-right.</li>
+              <li><strong>Register paging:</strong> <kbd>PAT ▲/▼</kbd> or <kbd>GRID ◄/►</kbd> shifts <code>&plusmn;12</code> semitones (<kbd>SHIFT</kbd>+<kbd>PAT ▲/▼</kbd> = <code>&plusmn;1</code>; <kbd>SHIFT</kbd>+<kbd>SOLO 1&ndash;4</kbd> jumps to preset pages <code>P4..P1</code>).</li>
+              <li><strong>Track strip on side buttons:</strong> <kbd>SOLO 1&ndash;4</kbd> = Stop Clips / Mute / Solo / Rec Arm on the current track.</li>
+            </ul>
+          </article>
+
+          <!-- 6. NOTE: 2-OCTAVE STACKED PIANO -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>NOTE (Toggle) &mdash; 2-Octave Stacked Piano</h3>
+                <p class="muted" style="margin:0;">Lower 2 octaves on rows 2&ndash;3 &middot; upper 2 octaves on rows 0&ndash;1</p>
+              </div>
+              <span class="badge badge-red">Red LED</span>
+            </div>
+
+            <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="2-Octave Stacked Piano note grid">
+              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">UPPER 2 OCTAVES (+24) ABOVE · LOWER 2 OCTAVES (+0) BELOW · GAPS SILENT</text>
+              <g id="miniPianoGrid"></g>
+              <text x="14" y="45" fill="#e9d5ff" font-size="8" font-family="ui-monospace, monospace">#/b</text>
+              <text x="14" y="75" fill="#93c5fd" font-size="8" font-family="ui-monospace, monospace">+24</text>
+              <text x="14" y="108" fill="#e9d5ff" font-size="8" font-family="ui-monospace, monospace">#/b</text>
+              <text x="14" y="139" fill="#93c5fd" font-size="8" font-family="ui-monospace, monospace">+0</text>
+            </svg>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#3b82f6"></span>C Keys</span>
+              <span class="legend-item"><span class="swatch" style="background:#cbd5e1"></span>White Keys</span>
+              <span class="legend-item"><span class="swatch" style="background:#a855f7"></span>Black Keys (track tint)</span>
+              <span class="legend-item"><span class="swatch" style="background:#0f172a"></span>Silent Gap Pad</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Familiar keyboard feel:</strong> Four full chromatic rows covering a 50-semitone span with gap pads routed safely to a no-op so accidental presses stay silent.</li>
+              <li><strong>Two-way toggle:</strong> Tap <kbd class="key-red">NOTE</kbd> again to switch cleanly between <strong>Isomorphic 4ths</strong> and <strong>Stacked Piano</strong>.</li>
+              <li><strong>MPC octave shortcut:</strong> <kbd>SHIFT</kbd> + <kbd>GRID ◄/►</kbd> triggers MPC's native <code>octDown</code> / <code>octUp</code> buttons.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- KNOBS & OLED -->
+    <section id="knobs-oled">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Encoders &amp; Display</span>
+            <h2>Bank LEDs, Knobs &amp; OLED Anatomy</h2>
+          </div>
+          <p class="muted">Capacitive touch on any knob immediately updates the OLED with parameter name and live value. Hold <kbd>SHIFT</kbd> for fine adjustment.</p>
+        </div>
+
+        <div class="two-col">
+          <!-- Knob / Bank Table -->
+          <div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bank LED</th>
+                    <th>Mode</th>
+                    <th>Knob 1</th>
+                    <th>Knob 2</th>
+                    <th>Knob 3</th>
+                    <th>Knob 4</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="CH LED on"><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
+                    <td><strong>Q-Links 1&ndash;4</strong></td>
+                    <td>QL 1</td><td>QL 2</td><td>QL 3</td><td>QL 4</td>
+                  </tr>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="MIX LED on"><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
+                    <td><strong>Q-Links 5&ndash;8</strong></td>
+                    <td>QL 5</td><td>QL 6</td><td>QL 7</td><td>QL 8</td>
+                  </tr>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="U1 LED on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span></span></td>
+                    <td><strong>Q-Links 9&ndash;12</strong></td>
+                    <td>QL 9</td><td>QL 10</td><td>QL 11</td><td>QL 12</td>
+                  </tr>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="U2 LED on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span></span></td>
+                    <td><strong>Q-Links 13&ndash;16</strong></td>
+                    <td>QL 13</td><td>QL 14</td><td>QL 15</td><td>QL 16</td>
+                  </tr>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="CH and MIX LEDs on"><span class="bank-led-dot on"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
+                    <td><strong>Track Mix</strong></td>
+                    <td>Vol (dB)</td><td>Pan</td><td>Send 1<br><span class="muted" style="font-size:0.74rem;">ALT: Send 3</span></td><td>Send 2<br><span class="muted" style="font-size:0.74rem;">ALT: Send 4</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="bank-leds" aria-label="U1 and U2 LEDs on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot on"></span></span></td>
+                    <td><strong>Pad / Layer Mix</strong></td>
+                    <td>Pad Vol</td><td>Pad Pan</td><td>Track Vol</td><td>Track Pan</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="callout-note" style="margin-top: 12px;">
+              <strong><kbd>BANK</kbd> button shortcuts:</strong> Tap cycles Q-Link banks 1&ndash;4 (or snaps back to Q-Links from Track/Pad Mix, just like MPC X). <kbd>ALT</kbd> + <kbd>BANK</kbd> cycles <strong>Q-Links &rarr; Track Mix &rarr; Pad/Layer Mix</strong>. <kbd>SHIFT</kbd> + <kbd>BANK</kbd> toggles Aperture Follow TUI.
+            </div>
+          </div>
+
+          <!-- OLED Anatomy SVG -->
+          <div class="card" style="padding: 16px;">
+            <h3 style="margin-bottom: 4px;">128&times;64 OLED Display Anatomy</h3>
+            <svg class="card-svg" viewBox="0 0 500 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Annotated 128 by 64 OLED screen anatomy">
+              <rect x="0" y="0" width="500" height="220" fill="#0b0f17"/>
+              <!-- Enlarged OLED bezel -->
+              <rect x="18" y="24" width="276" height="156" rx="10" fill="#05070a" stroke="#64748b" stroke-width="2"/>
+              <rect x="26" y="32" width="260" height="140" rx="4" fill="#030508"/>
+
+              <!-- Row 0 -->
+              <text x="36" y="56" fill="#f8fafc" font-size="16" font-weight="700" font-family="ui-monospace, monospace">CLIP  &gt;</text>
+              <text x="276" y="56" fill="#f8fafc" font-size="15" text-anchor="end" font-family="ui-monospace, monospace">120.0 BPM</text>
+              <line x1="28" y1="67" x2="284" y2="67" stroke="#94a3b8" stroke-width="1.5"/>
+
+              <!-- Row 1 -->
+              <text x="36" y="96" fill="#f8fafc" font-size="16" font-weight="700" font-family="ui-monospace, monospace">T1 DRUMS MAIN</text>
+
+              <!-- Row 2 -->
+              <text x="36" y="128" fill="#cbd5e1" font-size="15" font-family="ui-monospace, monospace">QL 1-4  CUTOFF</text>
+
+              <!-- Row 3 -->
+              <text x="36" y="159" fill="#94a3b8" font-size="14.5" font-family="ui-monospace, monospace">N T1-16 S1-4</text>
+
+              <!-- Callout leader lines -->
+              <line x1="294" y1="50" x2="318" y2="50" stroke="#f97316" stroke-width="1.6"/>
+              <circle cx="294" cy="50" r="3" fill="#f97316"/>
+              <text x="324" y="47" fill="#f8fafc" font-size="11" font-weight="700" font-family="sans-serif">Row 0 &middot; Status Header</text>
+              <text x="324" y="61" fill="#94a3b8" font-size="9.5" font-family="sans-serif">Mode + &gt;/O/R icon + BPM</text>
+
+              <line x1="294" y1="90" x2="318" y2="90" stroke="#ef4444" stroke-width="1.6"/>
+              <circle cx="294" cy="90" r="3" fill="#ef4444"/>
+              <text x="324" y="87" fill="#f8fafc" font-size="11" font-weight="700" font-family="sans-serif">Row 1 &middot; Track / Toast</text>
+              <text x="324" y="101" fill="#94a3b8" font-size="9.5" font-family="sans-serif">Current track or 1.5s notice</text>
+
+              <line x1="294" y1="122" x2="318" y2="122" stroke="#60a5fa" stroke-width="1.6"/>
+              <circle cx="294" cy="122" r="3" fill="#60a5fa"/>
+              <text x="324" y="119" fill="#f8fafc" font-size="11" font-weight="700" font-family="sans-serif">Row 2 &middot; Knob Target</text>
+              <text x="324" y="133" fill="#94a3b8" font-size="9.5" font-family="sans-serif">Bank + param name or [FINE]</text>
+
+              <line x1="294" y1="153" x2="318" y2="153" stroke="#22c55e" stroke-width="1.6"/>
+              <circle cx="294" cy="153" r="3" fill="#22c55e"/>
+              <text x="324" y="150" fill="#f8fafc" font-size="11" font-weight="700" font-family="sans-serif">Row 3 &middot; Value / Coords</text>
+              <text x="324" y="164" fill="#94a3b8" font-size="9.5" font-family="sans-serif">Value, aperture, or bank range</text>
+
+              <text x="26" y="202" fill="#64748b" font-size="9.5" font-family="ui-monospace, monospace">Diff-cached 8 stripes &middot; max 2/50ms tick &middot; 3s keepalive</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKFLOWS & SHORTCUTS -->
+    <section id="shortcuts">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Gestures, Transport &amp; Jumps</span>
+            <h2>Quick Workflows &amp; MPC X / Live III Shortcuts</h2>
+          </div>
+          <p class="muted">Force-style hold combos, dedicated screen jumps, and plugin preset browsing that work across every mode.</p>
+        </div>
+
+        <!-- Gesture Flowcharts -->
+        <div class="flowchart-grid">
+          <div class="card" style="padding: 16px;">
+            <h3 style="margin-bottom: 2px;">Overdub-First Clip Recording</h3>
+            <svg class="card-svg" viewBox="0 0 520 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flowchart for holding REC and tapping a clip pad">
+              <rect x="0" y="0" width="520" height="112" fill="#0f1520"/>
+              <!-- Step 1 -->
+              <rect x="14" y="28" width="118" height="54" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.5"/>
+              <text x="73" y="51" fill="#fecaca" font-size="11" font-weight="700" text-anchor="middle" font-family="sans-serif">Hold REC</text>
+              <text x="73" y="67" fill="#fca5a5" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">+ SHIFT for Record</text>
+              <!-- Arrow -->
+              <line x1="132" y1="55" x2="162" y2="55" stroke="#94a3b8" stroke-width="1.8"/>
+              <polygon points="162,50 172,55 162,60" fill="#94a3b8"/>
+              <!-- Step 2 -->
+              <rect x="174" y="28" width="118" height="54" rx="8" fill="#422006" stroke="#f97316" stroke-width="1.5"/>
+              <text x="233" y="51" fill="#fed7aa" font-size="11" font-weight="700" text-anchor="middle" font-family="sans-serif">Tap Clip Pad</text>
+              <text x="233" y="67" fill="#fdba74" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">in Clip Matrix</text>
+              <!-- Arrow -->
+              <line x1="292" y1="55" x2="322" y2="55" stroke="#94a3b8" stroke-width="1.8"/>
+              <polygon points="322,50 332,55 322,60" fill="#94a3b8"/>
+              <!-- Step 3 -->
+              <rect x="334" y="18" width="172" height="74" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+              <text x="420" y="39" fill="#bbf7d0" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">Result on MPC</text>
+              <text x="420" y="56" fill="#e2e8f0" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">1. Arm Normal Track</text>
+              <text x="420" y="69" fill="#e2e8f0" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">2. Select Clip &amp; Track</text>
+              <text x="420" y="82" fill="#86efac" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">3. Queue Overdub / Rec</text>
+            </svg>
+          </div>
+
+          <div class="card" style="padding: 16px;">
+            <h3 style="margin-bottom: 2px;">Quick Track Clip Stop &amp; Scene Capture</h3>
+            <svg class="card-svg" viewBox="0 0 520 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flowchart for Stop clip and Capture scene shortcuts">
+              <rect x="0" y="0" width="520" height="112" fill="#0f1520"/>
+              <!-- Top row: Stop -->
+              <rect x="14" y="16" width="128" height="34" rx="7" fill="#422006" stroke="#f97316" stroke-width="1.4"/>
+              <text x="78" y="37" fill="#fed7aa" font-size="10" font-weight="700" text-anchor="middle" font-family="sans-serif">Hold STOP + Pad</text>
+              <line x1="142" y1="33" x2="174" y2="33" stroke="#94a3b8" stroke-width="1.6"/>
+              <polygon points="174,28.5 183,33 174,37.5" fill="#94a3b8"/>
+              <rect x="185" y="16" width="320" height="34" rx="7" fill="#1e293b" stroke="#475569"/>
+              <text x="345" y="37" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">Stop clips on that track (no global transport stop)</text>
+
+              <!-- Bottom row: Capture Scene -->
+              <rect x="14" y="62" width="128" height="34" rx="7" fill="#14532d" stroke="#22c55e" stroke-width="1.4"/>
+              <text x="78" y="83" fill="#bbf7d0" font-size="10" font-weight="700" text-anchor="middle" font-family="sans-serif">ALT + SOLO 1&ndash;4</text>
+              <line x1="142" y1="79" x2="174" y2="79" stroke="#94a3b8" stroke-width="1.6"/>
+              <polygon points="174,74.5 183,79 174,83.5" fill="#94a3b8"/>
+              <rect x="185" y="62" width="320" height="34" rx="7" fill="#1e293b" stroke="#475569"/>
+              <text x="345" y="83" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">InsertRowAndCapture &rarr; save playing clips as scene</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Screen Jump Matrix -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Button</th>
+                <th>Normal</th>
+                <th>SHIFT + Button</th>
+                <th>ALT + Button</th>
+                <th>SHIFT + ALT</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd class="key-orange">PERFORM</kbd></td>
+                <td>Clip Matrix &harr; Track Control<br><span class="muted" style="font-size:0.75rem;">(jumps to Clip Matrix screen first)</span></td>
+                <td>Normal &harr; Master Matrix</td>
+                <td>Arrange</td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td><kbd class="key-orange">STEP</kbd></td>
+                <td>Native MPC Step Seq</td>
+                <td>Grid View</td>
+                <td>Track Mute</td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td><kbd class="key-orange">DRUM</kbd></td>
+                <td>64-Pad Virtual Pads</td>
+                <td>Pad Mixer</td>
+                <td>Pad Mute</td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td><kbd class="key-orange">NOTE</kbd></td>
+                <td>4ths &harr; Stacked Piano</td>
+                <td>Track Edit</td>
+                <td>Pad Perform</td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td><kbd>BROWSER</kbd></td>
+                <td>Browser &harr; Previous Screen</td>
+                <td>Sounds</td>
+                <td>Track Mixer &harr; Pad Mixer</td>
+                <td>Sample Edit</td>
+              </tr>
+              <tr>
+                <td><kbd>GRID ◄/►</kbd></td>
+                <td>Mode-specific scroll / bank</td>
+                <td>Bank 16 / MPC octDown&middot;Up</td>
+                <td><strong>Global Prev / Next Track</strong></td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td><kbd>PAT ▲/▼</kbd></td>
+                <td>Scenes / Drum Bank / Octave</td>
+                <td>Bank 4 / Semitone &plusmn;1</td>
+                <td><strong>Plugin Preset Prev / Next</strong></td>
+                <td>&mdash;</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Transport & SELECT Cards -->
+        <div class="shortcut-cards">
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn" style="border-color:#22c55e;color:#86efac;">PLAY</span><strong>Playback</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Tap</span><span>Play / Pause</span></div>
+              <div class="cap-row"><span>SHIFT</span><span>Play from Start</span></div>
+              <div class="cap-row"><span>ALT</span><span>Toggle Loop</span></div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn" style="border-color:#f97316;color:#fdba74;">STOP</span><strong>Stop &amp; Auto</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Tap</span><span>Stop (or Jump to Start)</span></div>
+              <div class="cap-row"><span>Hold + Pad</span><span>Stop Track Clips</span></div>
+              <div class="cap-row"><span>SHIFT</span><span>Stop All Clips</span></div>
+              <div class="cap-row"><span>ALT</span><span>Automation Off / Read / Write</span></div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn" style="border-color:#ef4444;color:#fca5a5;">REC</span><strong>Overdub &amp; Arp</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Tap</span><span>Overdub Toggle</span></div>
+              <div class="cap-row"><span>Hold + Pad</span><span>Arm &amp; Overdub Clip</span></div>
+              <div class="cap-row"><span>SHIFT</span><span>Fresh Record Toggle</span></div>
+              <div class="cap-row"><span>ALT</span><span>Toggle Arp / Note Repeat</span></div>
+              <div class="cap-row"><span>SHIFT + ALT</span><span>Cycle Arp Action</span></div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn" style="border-color:#22c55e;">PAT/SONG</span><strong>Utilities</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Tap</span><span>Toggle Metronome</span></div>
+              <div class="cap-row"><span>Hold + SELECT</span><span>BPM &plusmn;1.0 (SHIFT: &plusmn;0.1)</span></div>
+              <div class="cap-row"><span>SHIFT / ALT</span><span>Undo / Redo</span></div>
+              <div class="cap-row"><span>SHIFT + ALT</span><span>Toggle TC On / Off</span></div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn">SELECT</span><strong>Encoder Turn</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Clip / Track</span><span>Prev / Next Track (SHIFT: Scenes)</span></div>
+              <div class="cap-row"><span>Step Seq</span><span>Drum Bank A&ndash;H (SHIFT: Step Bank)</span></div>
+              <div class="cap-row"><span>Drum</span><span>Prev / Next Bank (SHIFT: A&ndash;D/E&ndash;H)</span></div>
+              <div class="cap-row"><span>Note</span><span>Octave &plusmn;12 (SHIFT: &plusmn;1)</span></div>
+              <div class="cap-row"><span>ALT / Popup</span><span>MPC Data Dial</span></div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-header"><span class="cap-btn">PRESS</span><strong>SELECT Push</strong></div>
+            <div class="cap-list">
+              <div class="cap-row"><span>Tap</span><span>Data Dial Press</span></div>
+              <div class="cap-row"><span>SHIFT</span><span>Tap Tempo</span></div>
+              <div class="cap-row"><span>ALT</span><span>Jump to Clip Matrix</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTALL & SAFE RELOAD -->
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Setup</span>
+            <h2>Installation &amp; Safe Reload</h2>
+          </div>
+          <p class="muted">Requires MPC Live running firmware <strong>MPC 3.11.0+</strong> and an Akai Fire connected over USB.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">1</span>
+            <h3>Validate Locally</h3>
+            <p class="muted" style="margin:0; font-size:0.84rem;">Run both the official inMusic checker and the local validator before copying.</p>
+            <pre>python3 tools/check_controller_script.py --strict akaiFire.ini
+python3 tools/validate_script.py</pre>
+          </div>
+
+          <div class="step-card">
+            <span class="step-num">2</span>
+            <h3>Copy to Internal Storage</h3>
+            <p class="muted" style="margin:0; font-size:0.84rem;">Place both files in the MPC user controller scripts folder:</p>
+            <pre>/MPC/ControllerScripts/
+  ├── akaiFire.ini
+  └── akaiFire.lua</pre>
+          </div>
+
+          <div class="step-card">
+            <span class="step-num">3</span>
+            <h3>Enable Unverified Scripts</h3>
+            <p class="muted" style="margin:0; font-size:0.84rem;">On the MPC Live, open <strong>Preferences &rarr; MIDI/Sync</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
+          </div>
+
+          <div class="step-card warning">
+            <span class="step-num">!</span>
+            <h3>Safe Reload Warning</h3>
+            <p style="margin:0; font-size:0.84rem; color: var(--text);">When updating script files on the MPC, <strong>unplug the Akai Fire USB cable first</strong> before toggling Unverified Controller Scripts off/on &mdash; or simply restart the MPC after copying.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>Akai Fire &times; MPC Live Companion Guide &middot; Script Interface v1.0 (MPC 3.11.0+)</span>
+      <span>Source files: <code>akaiFire.ini</code> &middot; <code>akaiFire.lua</code> &middot; <code>README.md</code></span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var SVG_NS = 'http://www.w3.org/2000/svg';
+      var themeBtn = document.getElementById('themeToggle');
+      themeBtn.addEventListener('click', function () {
+        var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('akaiFireDocsTheme', next); } catch (e) {}
+      });
+
+      function el(tag, attrs, parent) {
+        var node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      // ---- Populate Mini Static Mode SVGs ----
+      (function buildMiniClip() {
+        var g = document.getElementById('miniClipGrid');
+        var palette = ['#22c55e', '#38bdf8', '#f59e0b', '#a855f7', '#ef4444'];
+        var map = [
+          [1,0,2,0,1,1,0,3,0,1,0,0,2,0,0,0],
+          [2,2,0,2,0,2,2,0,1,0,2,0,0,2,0,0],
+          [0,1,2,0,4,0,1,2,0,2,0,5,0,0,0,0],
+          [0,0,0,0,6,0,0,0,0,0,0,0,0,0,0,0]
+        ];
+        for (var r = 0; r < 4; r++) {
+          for (var c = 0; c < 16; c++) {
+            var v = map[r][c];
+            var fill = '#1e2430';
+            if (v === 1) fill = palette[c % palette.length];
+            else if (v === 2) fill = '#3b4454';
+            else if (v === 3) fill = '#22c55e';
+            else if (v === 4) fill = '#ef4444';
+            else if (v === 5) fill = '#f97316';
+            else if (v === 6) fill = '#450a0a';
+            el('rect', { x: 120 + c * 25.6, y: 28 + r * 31, width: 22, height: 24, rx: 4, fill: fill, stroke: v === 3 ? '#bbf7d0' : '#0b0f17', 'stroke-width': v === 3 ? 1.5 : 0.6 }, g);
+          }
+        }
+      })();
+
+      (function buildMiniTrack() {
+        var g = document.getElementById('miniTrackGrid');
+        for (var c = 0; c < 16; c++) {
+          var active = c < 10;
+          var r0 = !active ? '#171c25' : (c === 2 ? '#f8fafc' : '#475569');
+          var r1 = !active ? '#171c25' : (c === 4 || c === 7 ? '#9a3412' : '#16a34a');
+          var r2 = !active ? '#171c25' : (c === 2 ? '#38bdf8' : '#172554');
+          var r3 = !active ? '#171c25' : (c === 0 || c === 2 ? '#ef4444' : '#450a0a');
+          [r0, r1, r2, r3].forEach(function (fill, r) {
+            el('rect', { x: 120 + c * 25.6, y: 28 + r * 31, width: 22, height: 24, rx: 4, fill: fill }, g);
+          });
+        }
+      })();
+
+      (function buildMiniStep() {
+        var g = document.getElementById('miniStepGrid');
+        var steps = [1,0,0,0,1,0,0,0,1,0,1,0,1,0,0,1];
+        for (var c = 0; c < 16; c++) {
+          var sFill = steps[c] ? '#f97316' : (c % 4 === 0 ? '#334155' : '#1e2430');
+          el('rect', { x: 120 + c * 25.6, y: 28, width: 22, height: 24, rx: 4, fill: sFill }, g);
+          el('text', { x: 131 + c * 25.6, y: 43, fill: steps[c] ? '#0b0f17' : '#94a3b8', 'font-size': 8.5, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace, monospace' }, g).textContent = String(c + 1);
+
+          var lFill = c === 0 ? '#f8fafc' : (c < 8 ? '#1e3a5f' : '#16202e');
+          el('rect', { x: 120 + c * 25.6, y: 59, width: 22, height: 24, rx: 4, fill: lFill }, g);
+
+          var tSel = c >= 8 ? '#171c25' : (c === 1 ? '#f8fafc' : '#475569');
+          el('rect', { x: 120 + c * 25.6, y: 90, width: 22, height: 24, rx: 4, fill: tSel }, g);
+
+          var velSel = 11;
+          var vFill = '#161b24';
+          if (c === velSel) vFill = '#f8fafc';
+          else if (c < velSel) vFill = c <= 4 ? '#0284c7' : (c <= 8 ? '#16a34a' : (c <= 11 ? '#d97706' : '#ea580c'));
+          else if (c === 3 || c === 7 || c === 11 || c === 15) vFill = '#334155';
+          el('rect', { x: 120 + c * 25.6, y: 121, width: 22, height: 24, rx: 4, fill: vFill }, g);
+        }
+      })();
+
+      (function buildMiniDrum() {
+        var g = document.getElementById('miniDrumGrid');
+        var colors = ['#f97316', '#38bdf8', '#22c55e', '#a855f7'];
+        for (var b = 0; b < 4; b++) {
+          var bx = 14 + b * 131;
+          for (var r = 0; r < 4; r++) {
+            for (var c = 0; c < 4; c++) {
+              var num = (3 - r) * 4 + c + 1;
+              var fill = b === 0 ? colors[b] : '#2b3342';
+              if (b === 0 && (num === 3 || num === 7 || num === 14)) fill = '#c2410c';
+              el('rect', { x: bx + c * 28, y: 28 + r * 28, width: 24, height: 24, rx: 4, fill: fill }, g);
+              el('text', { x: bx + c * 28 + 12, y: 43 + r * 28, fill: b === 0 ? '#0b0f17' : '#94a3b8', 'font-size': 7.5, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace, monospace' }, g).textContent = String(num).padStart(2, '0');
+            }
+          }
+        }
+      })();
+
+      var SHARPS = { 1: 1, 3: 1, 6: 1, 8: 1, 10: 1 };
+      (function buildMini4th() {
+        var g = document.getElementById('mini4thGrid');
+        for (var r = 0; r < 4; r++) {
+          for (var c = 0; c < 16; c++) {
+            var vp = (3 - r) * 5 + c;
+            var semi = vp % 12;
+            var fill = semi === 0 ? '#2563eb' : (SHARPS[semi] ? '#581c87' : '#64748b');
+            el('rect', { x: 46 + c * 30, y: 28 + r * 31, width: 26, height: 24, rx: 4, fill: fill }, g);
+            if (semi === 0) {
+              el('text', { x: 59 + c * 30, y: 43 + r * 31, fill: '#eff6ff', 'font-size': 8, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace, monospace' }, g).textContent = 'C';
+            }
+          }
+        }
+      })();
+
+      var PIANO_W = [0,2,4,5,7,9,11,12,14,16,17,19,21,23,24,26];
+      var PIANO_B = [-1,1,3,-1,6,8,10,-1,13,15,-1,18,20,22,-1,25];
+      (function buildMiniPiano() {
+        var g = document.getElementById('miniPianoGrid');
+        for (var r = 0; r < 4; r++) {
+          var isBlack = r === 0 || r === 2;
+          var oct = r <= 1 ? 24 : 0;
+          for (var c = 0; c < 16; c++) {
+            var off = isBlack ? PIANO_B[c] : PIANO_W[c];
+            var vp = off < 0 ? -1 : oct + off;
+            var fill = vp < 0 ? '#0f172a' : (isBlack ? '#9333ea' : (vp % 12 === 0 ? '#2563eb' : '#cbd5e1'));
+            el('rect', { x: 46 + c * 30, y: 28 + r * 31, width: 26, height: 24, rx: 4, fill: fill, stroke: vp < 0 ? '#1e293b' : 'none', 'stroke-width': 1 }, g);
+          }
+        }
+      })();
+
+      // ---- Interactive Fire Diagram State ----
+      var state = { mode: 'clip', knob: 'qlink', mod: 'normal', part: 'pads' };
+      var padGroup = document.getElementById('padMatrixGroup');
+      var padRects = [];
+      var padTexts = [];
+      for (var pr = 0; pr < 4; pr++) {
+        for (var pc = 0; pc < 16; pc++) {
+          var px = 108 + pc * 52;
+          var py = 140 + pr * 44;
+          var rect = el('rect', { x: px, y: py, width: 45, height: 34, rx: 5, fill: '#1f2530', stroke: '#0c0f14', 'stroke-width': 1 }, padGroup);
+          var txt = el('text', { x: px + 22.5, y: py + 20.5, fill: '#0b0f17', 'font-size': 9.5, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace, monospace' }, padGroup);
+          padRects.push(rect);
+          padTexts.push(txt);
+        }
+      }
+
+      var MODE_META = {
+        clip: { tag: 'CLIP', row3: 'N T1-16 S1-4', name: 'Clip Matrix Mode' },
+        track: { tag: 'TRACK', row3: 'N T1-16 S1-4', name: 'Track Control Mode' },
+        step: { tag: 'STEP', row3: 'PAD A01 B:A VEL 100%', name: 'Step Sequencer Mode' },
+        drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode' },
+        note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)' },
+        note_piano: { tag: 'PIANO', row3: 'PNO A01-D03', name: 'Note Mode (Stacked Piano)' }
+      };
+
+      var KNOB_META = {
+        qlink: { label: 'QL 1-4', param: 'CUTOFF', val: '64%', names: ['QL 1','QL 2','QL 3','QL 4'], leds: [1,0,0,0] },
+        track_mix: { label: 'TRK MIX', param: 'VOL', val: '-2.5 dB', names: ['VOL','PAN','SND 1','SND 2'], leds: [1,1,0,0] },
+        pad_mix: { label: 'PAD MIX', param: 'PAD VOL', val: '0.0 dB', names: ['P VOL','P PAN','T VOL','T PAN'], leds: [0,0,1,1] }
+      };
+
+      function getInspectorInfo(part) {
+        var m = state.mode;
+        if (part === 'bank') return {
+          title: 'BANK Button & 4 Indicator LEDs',
+          sub: 'Switches Q-Link banks and Mix knob modes',
+          tap: 'Cycles Q-Link banks 1-4 (or returns straight to Q-Links from Track/Pad Mix).',
+          shift: 'Toggles Clip Aperture Follow TUI on/off.',
+          alt: 'Cycles Q-Links -> Track Mix -> Pad/Layer Mix.',
+          hold: 'Shows active bank via CH / MIX / U1 / U2 LEDs.'
+        };
+        if (part === 'knobs') return {
+          title: '4 Capacitive Touch Encoders',
+          sub: KNOB_META[state.knob].label + ' active',
+          tap: state.knob === 'qlink' ? 'Controls direct MPC Q-Links 1-16; touch updates OLED.' : (state.knob === 'track_mix' ? 'Track Vol, Pan, Send 1, Send 2.' : 'Current Pad/Inst Vol & Pan + Track Vol & Pan.'),
+          shift: 'Enables fine-adjust resolution on every knob.',
+          alt: state.knob === 'track_mix' ? 'Switches Knobs 3 & 4 to Send 3 & Send 4.' : 'Same parameter (no ALT layer).',
+          hold: 'Touching any knob updates OLED Row 2 & Row 3.'
+        };
+        if (part === 'oled') return {
+          title: '128×64 Monochrome OLED',
+          sub: 'Live diff-cached hardware readout',
+          tap: 'Row 0: Mode, transport icon, BPM. Row 1: Track or 1.5s toast.',
+          shift: 'Row 2 shows [FINE] indicator while SHIFT is held.',
+          alt: 'Row 2 shows MIX S3/4 when ALT is held in Track Mix.',
+          hold: 'Periodic 3s single-stripe keepalive prevents screen sleep.'
+        };
+        if (part === 'select') return {
+          title: 'SELECT Encoder & Push',
+          sub: MODE_META[m].name,
+          tap: m === 'clip' || m === 'track' ? 'Prev / Next Track · Push: Data Dial Press.' : (m === 'step' ? 'Drum Bank A-H · Push: Data Dial Press.' : (m === 'drum' ? 'Prev / Next Pad Bank · Push: Data Dial Press.' : 'Octave ±12 · Push: Data Dial Press.')),
+          shift: m === 'clip' || m === 'track' ? 'Scroll Scenes · Push: Tap Tempo.' : (m === 'step' ? 'Step Bank < > (A-H) · Push: Tap Tempo.' : (m === 'drum' ? 'Toggle A-D / E-H · Push: Tap Tempo.' : 'Semitone ±1 · Push: Tap Tempo.')),
+          alt: 'Acts as MPC Data Dial · Push: Jump to Clip Matrix.',
+          hold: 'Hold PAT/SONG + Turn: adjust BPM (±1.0, with SHIFT: ±0.1).'
+        };
+        if (part === 'browser') return {
+          title: 'BROWSER Button',
+          sub: 'Global screen toggle',
+          tap: 'Toggles Browser <-> previous MPC screen.',
+          shift: 'Jumps to Sounds screen.',
+          alt: 'Toggles Track Mixer <-> Pad Mixer.',
+          hold: 'SHIFT + ALT: Jumps to Sample Edit.'
+        };
+        if (part === 'patnav') return {
+          title: 'PAT ▲ / ▼ Buttons',
+          sub: MODE_META[m].name,
+          tap: m === 'clip' || m === 'track' ? 'Scroll Scenes Up / Down.' : (m === 'step' ? 'Next / Prev Drum Bank A-H.' : (m === 'drum' ? 'Toggle bank group A-D <-> E-H.' : 'Octave Up / Down (±12).')),
+          shift: m === 'clip' || m === 'track' ? 'Bank Scenes by 4.' : (m.indexOf('note') === 0 ? 'Semitone Up / Down (±1).' : 'Same as tap.'),
+          alt: 'Global: Previous / Next Plugin Preset (shows name on OLED).',
+          hold: 'Single press action.'
+        };
+        if (part === 'gridnav') return {
+          title: 'GRID ◄ / ► Buttons',
+          sub: MODE_META[m].name,
+          tap: m === 'clip' || m === 'track' ? 'Scroll Tracks Left / Right.' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).')),
+          shift: m === 'clip' || m === 'track' || m === 'step' ? 'Bank Track Strip by 16.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'),
+          alt: 'Global: Previous / Next Track (works in every mode).',
+          hold: 'Single press action.'
+        };
+        if (part === 'solo') return {
+          title: 'SOLO 1-4 Side Buttons',
+          sub: MODE_META[m].name,
+          tap: m === 'clip' ? 'Launch Scene rows 1-4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'Bar ◄ / Bar ► / Loop / TC On-Off.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))),
+          shift: m === 'clip' ? 'Select scene row.' : (m === 'step' ? 'TC Division: 1/8, 1/16, 1/16T, 1/32.' : (m.indexOf('note') === 0 ? 'Jump directly to register pages P4..P1.' : 'Same as tap.')),
+          alt: m === 'clip' ? 'Capture new scene (InsertRowAndCapture).' : 'Same as tap.',
+          hold: 'Single press action with live LED feedback.'
+        };
+        if (part === 'mode_perform') return {
+          title: 'PERFORM Mode Button',
+          sub: 'Orange = Clip Matrix · Red = Track Control',
+          tap: 'Jumps MPC to Clip Matrix; tap again on Clip Matrix to toggle Track Control.',
+          shift: 'Toggles Normal <-> Master Clip Matrix.',
+          alt: 'Jumps MPC screen to Arrange.',
+          hold: 'Remembers your last Perform sub-mode.'
+        };
+        if (part === 'mode_step') return {
+          title: 'STEP Mode Button',
+          sub: 'Native MPC 16-Step Sequencer',
+          tap: 'Enters Step Seq and opens MPC Step Sequencer screen.',
+          shift: 'Jumps MPC screen to Grid View.',
+          alt: 'Jumps MPC screen to Track Mute.',
+          hold: 'Restores your previous MPC screen on exit.'
+        };
+        if (part === 'mode_drum') return {
+          title: 'DRUM Mode Button',
+          sub: '64-Pad Direct Virtual Pads',
+          tap: 'Enters 64-pad drum mode (A-D or E-H).',
+          shift: 'Jumps MPC screen to Pad Mixer.',
+          alt: 'Jumps MPC screen to Pad Mute.',
+          hold: 'Mirrors live MPC kit pad colours.'
+        };
+        if (part === 'mode_note') return {
+          title: 'NOTE Mode Button',
+          sub: 'Orange = Isomorphic 4ths · Red = Stacked Piano',
+          tap: 'Enters Note mode; tap again to toggle 4ths <-> Piano.',
+          shift: 'Jumps MPC screen to Track Edit.',
+          alt: 'Jumps MPC screen to Pad Perform.',
+          hold: 'Both layouts start at A01 (lowest register).'
+        };
+        if (part === 'shift') return {
+          title: 'SHIFT Modifier',
+          sub: 'Momentary modifier key',
+          tap: 'Hold with knobs (fine), mode buttons (screen jumps), or nav (bank/semitone).',
+          shift: 'Lights bright orange when active.',
+          alt: 'Combine with ALT for create/delete clip, TC, Sample Edit, Arp action.',
+          hold: 'Shows [FINE] on OLED Row 2.'
+        };
+        if (part === 'alt') return {
+          title: 'ALT Modifier',
+          sub: 'Momentary modifier key',
+          tap: 'Hold with BANK (cycle knob mode), Nav (track/preset), or Modes (screen jumps).',
+          shift: 'Combine with SHIFT for secondary actions.',
+          alt: 'Lights bright orange when active.',
+          hold: 'Switches Track Mix knobs 3 & 4 to Send 3 & Send 4.'
+        };
+        if (part === 'pattern') return {
+          title: 'PAT / SONG Button',
+          sub: 'Transport & utility control',
+          tap: 'Toggle Metronome On / Off.',
+          shift: 'Undo last action.',
+          alt: 'Redo last undone action.',
+          hold: 'Hold + Turn SELECT: adjust BPM (±1.0, SHIFT: ±0.1). SHIFT+ALT: TC.'
+        };
+        if (part === 'play') return {
+          title: 'PLAY Button',
+          sub: 'Transport control',
+          tap: 'Play / Pause sequencer.',
+          shift: 'Play from Start.',
+          alt: 'Toggle sequence Loop.',
+          hold: 'Bright green when playing.'
+        };
+        if (part === 'stop') return {
+          title: 'STOP Button',
+          sub: 'Transport & clip stop',
+          tap: 'Stop playback (or Jump to Start if already stopped).',
+          shift: 'Stop All Clips.',
+          alt: 'Cycle Global Automation: Off / Read / Write.',
+          hold: 'Hold + Tap Clip Pad: stop clips on that track only.'
+        };
+        if (part === 'rec') return {
+          title: 'REC Button',
+          sub: 'Overdub-first recording & Arp',
+          tap: 'Toggle Overdub (or stop recording/overdubbing).',
+          shift: 'Toggle fresh Record.',
+          alt: 'Toggle Arpeggiator / Note Repeat.',
+          hold: 'Hold + Tap Clip Pad: arm track & queue Overdub (+ SHIFT: Record).'
+        };
+        // Default: pads
+        if (m === 'clip') return {
+          title: '64-Pad Matrix · Clip Launch',
+          sub: '16 tracks × 4 scenes (Orange PERFORM)',
+          tap: 'Launch clip slot in the active 16×4 aperture.',
+          shift: 'With ALT: create or delete clip slot (Normal matrix).',
+          alt: 'Select clip & track without launching.',
+          hold: 'Hold REC + Tap: Overdub clip. Hold STOP + Tap: Stop track clips.'
+        };
+        if (m === 'track') return {
+          title: '64-Pad Matrix · Track Control',
+          sub: '16-track console strip (Red PERFORM)',
+          tap: 'Row 0: Select · Row 1: Mute · Row 2: Solo · Row 3: Rec Arm.',
+          shift: 'Same as tap.',
+          alt: 'Stops all clips on that track column.',
+          hold: 'Single press action.'
+        };
+        if (m === 'step') return {
+          title: '64-Pad Matrix · Step Sequencer',
+          sub: 'Native MPC 16-step strip (Orange STEP)',
+          tap: 'Row 0: Steps 1-16 (Row 4 vel) · Row 1: Pad Select (always on; pauses/resumes REC/OVERDUB safely) · Row 2: Track · Row 3: 16-level Velocity Bar.',
+          shift: 'Same as tap.',
+          alt: 'Row 1 auditions the selected drum pad loudly.',
+          hold: 'Row 0 mirrors live MPC pad colours A01-A16.'
+        };
+        if (m === 'drum') return {
+          title: '64-Pad Matrix · Virtual Drum Pads',
+          sub: '4 side-by-side 4×4 MPC banks (Orange DRUM)',
+          tap: 'Triggers MPC virtual pads directly (low latency).',
+          shift: 'Same as tap.',
+          alt: 'Same as tap.',
+          hold: 'Velocity-sensitive note trigger.'
+        };
+        if (m === 'note_4th') return {
+          title: '64-Pad Matrix · Isomorphic 4ths',
+          sub: 'Melodic +5 row-step grid (Orange NOTE)',
+          tap: 'Plays virtual pads starting at A01 (C blue, sharps purple).',
+          shift: 'Same as tap.',
+          alt: 'Same as tap.',
+          hold: 'Consistent chord/scale shapes across the whole grid.'
+        };
+        return {
+          title: '64-Pad Matrix · Stacked Piano',
+          sub: '2-octave upper + 2-octave lower (Red NOTE)',
+          tap: 'Rows 2-3 lower 2 octaves, rows 0-1 upper 2 octaves (+24).',
+          shift: 'Same as tap.',
+          alt: 'Same as tap.',
+          hold: 'Dark gap pads are routed to a silent no-op.'
+        };
+      }
+
+      function renderFireDiagram() {
+        var m = state.mode;
+        var k = KNOB_META[state.knob];
+
+        // OLED
+        document.getElementById('oledRow0L').textContent = MODE_META[m].tag.padEnd(5, ' ') + ' >';
+        var r2 = k.label + ' ' + (state.mod === 'shift' ? '[FINE]' : (state.mod === 'alt' && state.knob === 'track_mix' ? 'SEND3' : k.param));
+        if (state.mod === 'alt' && state.knob === 'track_mix') r2 = 'MIX S3/4 SEND3';
+        document.getElementById('oledRow2').textContent = r2;
+        document.getElementById('oledRow3').textContent = MODE_META[m].row3;
+
+        // Bank LEDs & knob labels
+        var ledIds = ['ledBankCh', 'ledBankMix', 'ledBankU1', 'ledBankU2'];
+        k.leds.forEach(function (on, i) {
+          document.getElementById(ledIds[i]).setAttribute('fill', on ? '#f97316' : '#2b313c');
+        });
+        k.names.forEach(function (nm, i) {
+          if (state.mod === 'alt' && state.knob === 'track_mix' && i === 2) nm = 'SND 3';
+          if (state.mod === 'alt' && state.knob === 'track_mix' && i === 3) nm = 'SND 4';
+          document.getElementById('knobLbl' + (i + 1)).textContent = nm;
+        });
+
+        // Mode button LEDs
+        var setBtn = function (id, fill, stroke) {
+          var node = document.getElementById(id);
+          node.setAttribute('fill', fill);
+          node.setAttribute('stroke', stroke);
+        };
+        setBtn('btnPerform', m === 'clip' ? '#422006' : (m === 'track' ? '#450a0a' : 'var(--hw-btn)'), m === 'clip' ? '#f97316' : (m === 'track' ? '#ef4444' : '#475569'));
+        setBtn('btnStep', m === 'step' ? '#422006' : 'var(--hw-btn)', m === 'step' ? '#f97316' : '#475569');
+        setBtn('btnDrum', m === 'drum' ? '#422006' : 'var(--hw-btn)', m === 'drum' ? '#f97316' : '#475569');
+        setBtn('btnNote', m === 'note_4th' ? '#422006' : (m === 'note_piano' ? '#450a0a' : 'var(--hw-btn)'), m === 'note_4th' ? '#f97316' : (m === 'note_piano' ? '#ef4444' : '#475569'));
+        setBtn('btnShift', state.mod === 'shift' ? '#422006' : 'var(--hw-btn)', state.mod === 'shift' ? '#f97316' : '#475569');
+        setBtn('btnAlt', state.mod === 'alt' ? '#422006' : 'var(--hw-btn)', state.mod === 'alt' ? '#f97316' : '#475569');
+
+        // Pads
+        var clipPalette = ['#22c55e', '#38bdf8', '#f59e0b', '#a855f7', '#ef4444'];
+        var clipMap = [
+          [1,0,2,0,1,1,0,3,0,1,0,0,2,0,0,0],
+          [2,2,0,2,0,2,2,0,1,0,2,0,0,2,0,0],
+          [0,1,2,0,4,0,1,2,0,2,0,5,0,0,0,0],
+          [0,0,0,0,6,0,0,0,0,0,0,0,0,0,0,0]
+        ];
+        var stepPattern = [1,0,0,0,1,0,0,0,1,0,1,0,1,0,0,1];
+        for (var r = 0; r < 4; r++) {
+          for (var c = 0; c < 16; c++) {
+            var idx = r * 16 + c;
+            var fill = '#1d232d';
+            var label = '';
+            var tFill = '#0b0f17';
+            if (m === 'clip') {
+              var v = clipMap[r][c];
+              if (v === 1) fill = clipPalette[c % clipPalette.length];
+              else if (v === 2) fill = '#3b4454';
+              else if (v === 3) fill = '#22c55e';
+              else if (v === 4) fill = '#ef4444';
+              else if (v === 5) fill = '#f97316';
+              else if (v === 6) fill = '#450a0a';
+            } else if (m === 'track') {
+              if (c >= 10) fill = '#171c25';
+              else if (r === 0) { fill = c === 2 ? '#f8fafc' : '#475569'; label = 'T' + (c + 1); tFill = c === 2 ? '#0b0f17' : '#e2e8f0'; }
+              else if (r === 1) { fill = (c === 4 || c === 7) ? '#9a3412' : '#16a34a'; label = 'M'; tFill = '#f8fafc'; }
+              else if (r === 2) { fill = c === 2 ? '#38bdf8' : '#172554'; label = 'S'; tFill = c === 2 ? '#0b0f17' : '#64748b'; }
+              else { fill = (c === 0 || c === 2) ? '#ef4444' : '#450a0a'; label = 'R'; tFill = '#f8fafc'; }
+            } else if (m === 'step') {
+              if (r === 0) { fill = stepPattern[c] ? '#f97316' : (c % 4 === 0 ? '#334155' : '#1d232d'); label = String(c + 1); tFill = stepPattern[c] ? '#0b0f17' : '#94a3b8'; }
+              else if (r === 1) { fill = c === 0 ? '#f8fafc' : (c < 8 ? '#1e3a5f' : '#16202e'); label = 'A' + String(c + 1).padStart(2, '0'); tFill = c === 0 ? '#0b0f17' : '#94a3b8'; }
+              else if (r === 2) { fill = c >= 8 ? '#171c25' : (c === 1 ? '#f8fafc' : '#475569'); if (c < 8) { label = 'T' + (c + 1); tFill = c === 1 ? '#0b0f17' : '#e2e8f0'; } }
+              else {
+                var velSel = 11;
+                if (c === velSel) { fill = '#f8fafc'; label = '75%'; tFill = '#0b0f17'; }
+                else if (c < velSel) { fill = c <= 4 ? '#0284c7' : (c <= 8 ? '#16a34a' : (c <= 11 ? '#d97706' : '#ea580c')); label = ''; }
+                else if (c === 3 || c === 7 || c === 11 || c === 15) { fill = '#334155'; label = ''; }
+                else { fill = '#161b24'; label = ''; }
+              }
+            } else if (m === 'drum') {
+              var bank = Math.floor(c / 4);
+              var num = (3 - r) * 4 + (c % 4) + 1;
+              fill = bank === 0 ? '#f97316' : '#2a3240';
+              label = ['A','B','C','D'][bank] + String(num).padStart(2, '0');
+              tFill = bank === 0 ? '#0b0f17' : '#94a3b8';
+            } else if (m === 'note_4th') {
+              var vp = (3 - r) * 5 + c;
+              var semi = vp % 12;
+              fill = semi === 0 ? '#2563eb' : (SHARPS[semi] ? '#581c87' : '#64748b');
+              label = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][semi];
+              tFill = '#f8fafc';
+            } else {
+              var isB = r === 0 || r === 2;
+              var off = isB ? PIANO_B[c] : PIANO_W[c];
+              if (off < 0) { fill = '#0f131a'; label = ''; }
+              else {
+                var s = (off + (r <= 1 ? 24 : 0)) % 12;
+                fill = isB ? '#9333ea' : (s === 0 ? '#2563eb' : '#cbd5e1');
+                label = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][s];
+                tFill = (!isB && s !== 0) ? '#0f172a' : '#f8fafc';
+              }
+            }
+            padRects[idx].setAttribute('fill', fill);
+            padTexts[idx].textContent = label;
+            padTexts[idx].setAttribute('fill', tFill);
+          }
+        }
+
+        // Update SOLO rect LEDs
+        var soloColors = {
+          clip: ['#22c55e', '#14532d', '#ef4444', '#2b313c'],
+          track: ['#2b313c', '#2b313c', '#2b313c', '#2b313c'],
+          step: state.mod === 'shift' ? ['#2b313c', '#22c55e', '#2b313c', '#2b313c'] : ['#2b313c', '#2b313c', '#22c55e', '#22c55e'],
+          drum: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
+          note_4th: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
+          note_piano: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444']
+        };
+        soloColors[m].forEach(function (col, i) {
+          document.getElementById('soloRect' + i).setAttribute('fill', col);
+        });
+
+        // Update Inspector
+        var info = getInspectorInfo(state.part);
+        document.getElementById('inspTitle').textContent = info.title;
+        document.getElementById('inspSub').textContent = info.sub;
+        document.getElementById('inspTap').textContent = info.tap;
+        document.getElementById('inspShift').textContent = info.shift;
+        document.getElementById('inspAlt').textContent = info.alt;
+        document.getElementById('inspHold').textContent = info.hold;
+      }
+
+      document.querySelectorAll('#modeSwitchers .switch-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('#modeSwitchers .switch-pill').forEach(function (b) {
+            b.classList.remove('active', 'active-red');
+          });
+          btn.classList.add((state.mode === 'track' || state.mode === 'note_piano') ? 'active-red' : 'active');
+          renderFireDiagram();
+        });
+      });
+
+      document.querySelectorAll('#knobSwitchers .switch-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.knob = btn.dataset.knob;
+          document.querySelectorAll('#knobSwitchers .switch-pill').forEach(function (b) { b.classList.remove('active-slate'); });
+          btn.classList.add('active-slate');
+          renderFireDiagram();
+        });
+      });
+
+      document.querySelectorAll('#modSwitchers .switch-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.mod = btn.dataset.mod;
+          document.querySelectorAll('#modSwitchers .switch-pill').forEach(function (b) { b.classList.remove('active-slate'); });
+          btn.classList.add('active-slate');
+          renderFireDiagram();
+        });
+      });
+
+      document.querySelectorAll('.hw-hotspot').forEach(function (hs) {
+        function selectPart() {
+          state.part = hs.dataset.part;
+          document.querySelectorAll('.hw-hotspot').forEach(function (n) { n.classList.remove('selected'); });
+          hs.classList.add('selected');
+          renderFireDiagram();
+        }
+        hs.addEventListener('click', selectPart);
+        hs.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPart(); }
+        });
+      });
+
+      // Active nav pill tracking on scroll
+      var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-pill'));
+      window.addEventListener('scroll', function () {
+        var current = 'overview';
+        document.querySelectorAll('main section[id]').forEach(function (sec) {
+          if (sec.getBoundingClientRect().top <= 130) current = sec.id;
+        });
+        navLinks.forEach(function (a) {
+          a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+        });
+      }, { passive: true });
+
+      renderFireDiagram();
+    })();
+  </script>
+</body>
+</html>
