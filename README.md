@@ -9,7 +9,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 | File | Purpose |
 | --- | --- |
 | `akaiFire.ini` | MPC 3.11 controller manifest (`FL STUDIO FIRE`, `scriptVersion=1.0`) |
-| `akaiFire.lua` | Controller script (current banner: **`FIRE READY V11`**) |
+| `akaiFire.lua` | Controller script (current banner: **`FIRE READY V13`**) |
 | `docs.html` | Self-contained interactive HTML visual guide & hardware inspector |
 | `ROADMAP.md` | Future sequencer mode ideas (polyrhythm, polyphony/chords, Euclidean, mod lanes) |
 | `tools/validate_script.py` | Local static validator (API allowlist, `MAXVARS`, symbol checks, OLED math) |
@@ -19,7 +19,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 
 1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC Live.
 2. On the MPC Live, open **Preferences → MIDI/Sync** and enable **Unverified Controller Scripts**.
-3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V11`** on load.
+3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V13`** on load.
 
 > **Known MPC 3.11.0 firmware quirk:** On Gen 1 MPC Live, toggling **Unverified Controller Scripts** OFF/ON in Preferences to hot-reload a script can crash MPC 3.11.0 (even with the Fire unplugged and zero `:listen` hooks). After copying an updated script, rebooting—or continuing after MPC's crash recovery—loads the new version cleanly.
 
@@ -52,12 +52,12 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 Auto-opens MPC's **Step Sequencer** screen on entry, stays locked on **Step Sequencer** even during `REC`/`OVERDUB`, and restores your previous screen on exit.
 
 - **Row 1 (Steps 1–16)**: Toggles steps left-to-right (non-mirrored) using `pads.Press(1..16, vel)` / `Release(1..16)` at the velocity picked on Row 4. Keep MPC Step Sequencer velocity on *As Played* with Full Level off to hear velocity levels. Mirrors live MPC physical pad colours.
-- **Row 2 (Always-On Pad Select)**: Selects the drum pad (`A01–H16`) via a fast `Main Mode` hop that preserves your active step page bank. During `REC`/`OVERDUB` it safely calls `RecordOff()` before selecting and restores `Record()` / `Overdub()` after returning so zero ghost notes are recorded. **`ALT` + Row 2** auditions loudly. On Drum tracks, the active white LED follows `currentInstrument.Index`.
+- **Row 2 (Always-On Pad Select)**: Selects the drum pad (`A01–H16`) via a fast `Main Mode` hop that preserves your active step page bank. Auditions at the **current velocity set on Row 4** (`ALT` + Row 2 selects silently at `1%`). During `REC`/`OVERDUB` it safely calls `RecordOff()` before selecting and restores `Record()` / `Overdub()` after returning so zero ghost notes are recorded. On Drum tracks, the active white LED follows `currentInstrument.Index`.
 - **Row 3 (Track Select)**: Select Track (`1–16`).
 - **Row 4 (Velocity Bar)**: 16-level **Step Velocity Bar** (`6%–100%`; bright white = active level, blue → green → amber → red gradient below).
 - **`GRID ◄/►`**: Step through MPC Step Sequencer banks **`A–H`** (`CurrentBank`, matching the `< >` arrows next to *Time Div*; `SHIFT`: bank tracks by 16).
 - **`PAT ▲/▼`**: Prev / Next Row 2 Drum Bank (`A–H`).
-- **`SOLO 1–4`**: Bar Back / Bar Forward / Toggle Loop / Toggle TC (`SHIFT + SOLO 1–4`: set TC division `1/8`, `1/16`, `1/16T`, `1/32`).
+- **`SOLO 1–4`**: **Undo / Redo / Toggle Loop / Toggle TC** (`SHIFT + SOLO 1–4`: set TC division `1/8`, `1/16`, `1/16T`, `1/32`). *(MPC 3.11 has no API for the touchscreen `Bar -/+` page buttons; use Red `STEP` / `DSEQ`/`PSEQ` for 4-bar paging.)*
 
 > **Note on MPC's touchscreen `Pad Sel` button:** MPC 3.11 does not expose a direct Lua API to toggle the Step Sequencer's on-screen `Pad Sel` button (`mpc.stepSequencerControl` has no members and `currentInstrument.Index` is read-only), and Gen 1 MPC Live has no physical `F1–F6` keys—hence the fast `Main Mode` hop used on Row 2.
 
@@ -65,23 +65,34 @@ Auto-opens MPC's **Step Sequencer** screen on entry, stays locked on **Step Sequ
 
 Tap **`STEP`** a second time to switch to the custom Lua sequencer that writes real, sample-accurate MPC MIDI events (visible live in **Grid View**) and automatically adapts to the selected track type:
 
-- **On `Drum` tracks (`DSEQ` — 16-Lane Polyrhythmic Drum Sequencer, 4 visible rows)**:
-  - **4 visible rows** show 4 lanes at a time out of **16 lanes** (defaulting to `A01–A16`, zero `Main Mode` flash). Any lane can be reassigned across `A01–H16` with `SELECT` or Hold-Step + MPC Live Pad.
-  - **`SHIFT` + Pad**: Set that lane's independent polymetric loop length (`1–16`).
+- **On `Drum` tracks (`DSEQ` — 16-Lane, 4-Bar Polyrhythmic Drum Sequencer)**:
+  - **4 visible rows** show 4 lanes at a time out of **16 lanes** (defaulting to `A01–A16`, zero `Main Mode` flash), across **4 bars (64 steps)**. Any lane can be reassigned across `A01–H16` with `SELECT` or Hold-Step + MPC Live Pad.
+  - **`SHIFT` + Pad**: Set that lane's independent polymetric loop length (`1–64`; tap again to return to `AUTO`).
   - **`ALT` + Pad**: Toggle accent velocity (`100%` ↔ `55%`).
   - **Hold Step + 4 Fire Knobs**: Velocity (`5–100%`) · Probability (`10–100%`) · Ratchet (`x1–x8`) · Micro-timing Nudge (`-60..+60` ticks).
   - **Hold Step + Tap MPC Live Pad**: Assigns that drum pad to the lane and captures your live MPC pad velocity.
-  - **`SOLO 1–4`**: Select active lane in the visible window (`SHIFT`: clear lane · `ALT`: cycle Euclidean fill `4/5/7/8/11/16`).
-  - **`PAT ▲/▼`**: Page up/down across all 16 lanes in 4-lane windows (`L1–4`, `L5–8`, `L9–12`, `L13–16`; `SHIFT`: rotate active lane). **`GRID ◄/►`**: Step resolution `1/8` / `1/16` / `1/32` (`SHIFT`: bank tracks).
-- **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks (`PSEQ` — Polyphonic Melodic & Chord Sequencer)**:
-  - **Row 1**: 16 steps (`SHIFT`: loop length `1–16` · `ALT`: toggle `115%` legato slide).
+  - **`SOLO 1–4`**: Select active lane in the visible window (`SHIFT`: clear lane · `ALT`: cycle Euclidean fill `4/5/7/8/11/16` on active bar/length).
+  - **`GRID ◄/►`**: Page left/right across **Bars `1–4`** (`S1–16` … `S49–64`; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Explicit 4-lane pages (`▲` = higher page, `▼` = lower page: `P1 L1–4` → `P2 L5–8` → `P3 L9–12` → `P4 L13–16`; `SHIFT`: rotate active lane).
+- **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks (`PSEQ` — 4-Bar Polyphonic Melodic & Chord Sequencer)**:
+  - **Row 1**: 16 steps of the active bar (`SHIFT`: loop length `1–64` / `AUTO` · `ALT`: toggle `115%` legato slide).
   - **Row 2**: 16 scale-locked degrees (edits held step, or sets brush degree).
-  - **Row 3**: Pads `1–8` Chord Voicings (`1-NOTE`, `POW 5`, `TRIAD`, `7TH`, `9TH`, `SUS2`, `SUS4`, `DROP2`) · Pads `9–11` Inversions (`0–2`) · Pads `12–13` Oct `-/+` · Pad `14` Scale Root · Pad `15` Scale Type (`Minor`, `Major`, `Dorian`, `Phrygian`, `PentMn`, `Chrom`) · Pad `16` Mutate/Generate.
+  - **Row 3**: Chord & Scale controls (see **Row 3 Pad Key** below).
   - **Row 4**: 16-level Velocity Bar (`6%–100%`).
   - **Hold Row 1 Step + 4 Fire Knobs**: Voicing (`1–8`) · Strum (`0–60` ticks) · Gate (`25–400%`) · Probability (`10–100%`).
   - **Hold Row 1 Step + Tap 1–6 MPC Live Pads**: Stamps arbitrary custom polyphonic chords at played velocity onto that step.
   - **`SOLO 1–4`**: Gate preset (`50/90/115/200%`) / Strum preset (`0/15/30/50t`) / Loop (`SHIFT`: clear) / Mutate (`SHIFT`: rotate +1).
-  - **`GRID ◄/►`**: Step resolution `1/8` / `1/16` / `1/32` (`SHIFT`: bank tracks). **`PAT ▲/▼`**: Octave (`SHIFT`: root semitone).
+  - **`GRID ◄/►`**: Page left/right across **Bars `1–4`** (`S1–16` … `S49–64`; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Octave (`SHIFT`: root semitone).
+
+**`PSEQ` Row 3 Pad Key (left → right, pads 1–16):**
+
+| Pad(s) | Label | Meaning |
+| --- | --- | --- |
+| `1–8` | `1`, `P5`, `TR`, `7`, `9`, `S2`, `S4`, `D2` | Chord voicing: Single Note, Power 5th, Triad, 7th, 9th, Sus2, Sus4, Drop-2 |
+| `9–11` | `I0`, `I1`, `I2` | Chord inversion: Root position (`0`), 1st (`1`), 2nd (`2`) |
+| `12–13` | `O-`, `O+` | Octave down / up (`1–6`; edits held step or brush) |
+| `14` | `RT` | **Scale Root** — cycles `C → C# → D → … → B` across the pattern |
+| `15` | `SC` | **Scale Type** — cycles `Minor`, `Major`, `Dorian`, `Phryg` (Phrygian), `PentMn` (Pentatonic Minor), `Chrom` (Chromatic) |
+| `16` | `MUT` | **Mutate** — generates a new scale-locked pattern on the active bar |
 
 *Note: MPC 3.11's `events` API creates/edits/deletes notes written by the script, without reading back pre-existing hand-recorded notes. Use **Native Step Seq (Orange)** to edit existing patterns and **Creative Seq (Red)** to build new polyrhythmic, probability/ratchet, Euclidean, or chord patterns.*
 
