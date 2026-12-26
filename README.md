@@ -46,7 +46,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
   - **Tap Pad**: Launch clip. **`ALT` + Pad**: Select clip & track. **`SHIFT + ALT` + Pad**: Create / delete clip.
   - **`Hold REC` + Pad**: Arm & queue/start **Overdub** (`+ SHIFT` = **Record**).
   - **`Hold STOP` + Pad**: Stop all clips on that track.
-  - **`SOLO 1–4`**: Launch scene (`SHIFT`: select scene; `ALT`: Insert Row & Capture).
+  - **`SOLO 1–4` (4 round left-side buttons)**: **Launch entire row / scene** (`SHIFT`: select row; `ALT`: Insert Row & Capture).
   - **`PAT ▲/▼`**: Scroll scenes (`SHIFT`: bank by 4). **`GRID ◄/►`**: Scroll tracks (`SHIFT`: bank by 16).
 - **Track Control** (16 visible normal tracks):
   - **Row 1**: Select Track (moves `RecArm` along automatically when exactly one track is armed) · **Row 2**: Mute · **Row 3**: Solo · **Row 4**: Rec Arm

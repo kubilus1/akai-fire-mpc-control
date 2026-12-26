@@ -1328,17 +1328,17 @@
             </div>
 
             <svg class="card-svg" viewBox="0 0 540 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Clip Matrix 16 by 4 pad layout">
-              <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">SCENES (SOLO 1-4)</text>
+              <text x="12" y="18" fill="#94a3b8" font-size="8.5" font-family="ui-monospace, monospace">ROW LAUNCH (SOLO 1-4)</text>
               <text x="120" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">TRACKS 1-16 (SCROLL WITH GRID ◄/► · SCENES WITH PAT ▲/▼)</text>
               <!-- Scene launch pills -->
-              <rect x="12" y="28" width="88" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
-              <text x="56" y="43" fill="#bbf7d0" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 1</text>
-              <rect x="12" y="59" width="88" height="24" rx="5" fill="#1e293b" stroke="#475569"/>
-              <text x="56" y="74" fill="#cbd5e1" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 2</text>
-              <rect x="12" y="90" width="88" height="24" rx="5" fill="#450a0a" stroke="#ef4444"/>
-              <text x="56" y="105" fill="#fecaca" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 3</text>
-              <rect x="12" y="121" width="88" height="24" rx="5" fill="#1e293b" stroke="#334155"/>
-              <text x="56" y="136" fill="#94a3b8" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">SOLO 4</text>
+              <rect x="12" y="28" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
+              <text x="60" y="43" fill="#bbf7d0" font-size="8.2" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LAUNCH ROW 1</text>
+              <rect x="12" y="59" width="96" height="24" rx="5" fill="#1e293b" stroke="#475569"/>
+              <text x="60" y="74" fill="#cbd5e1" font-size="8.2" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LAUNCH ROW 2</text>
+              <rect x="12" y="90" width="96" height="24" rx="5" fill="#450a0a" stroke="#ef4444"/>
+              <text x="60" y="105" fill="#fecaca" font-size="8.2" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LAUNCH ROW 3</text>
+              <rect x="12" y="121" width="96" height="24" rx="5" fill="#1e293b" stroke="#334155"/>
+              <text x="60" y="136" fill="#94a3b8" font-size="8.2" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LAUNCH ROW 4</text>
               <!-- Mini 16x4 Grid -->
               <g id="miniClipGrid"></g>
             </svg>
@@ -1354,7 +1354,7 @@
             <ul class="card-bullets">
               <li><strong>Smart screen jump:</strong> Entering Clip Matrix switches MPC to <code>"Clip Matrix"</code>. Tapping <kbd class="key-orange">PERFORM</kbd> from another screen brings MPC back to Clip Matrix first; tapping it again while there toggles <strong>Track Control</strong>.</li>
               <li><strong>Overdub-first capture:</strong> Hold <kbd class="key-red">REC</kbd> + tap any pad to arm the track &amp; queue Overdub (add <kbd>SHIFT</kbd> for fresh Record). Hold <kbd class="key-orange">STOP</kbd> + tap to stop that track's clips.</li>
-              <li><strong>Scene tools:</strong> <kbd>ALT</kbd> + <kbd>SOLO 1&ndash;4</kbd> captures a new scene row (<code>InsertRowAndCapture</code>). <kbd>SHIFT</kbd> + <kbd>ALT</kbd> + pad creates or deletes a clip.</li>
+              <li><strong>Row / Scene launch:</strong> Tap the 4 left round <kbd>SOLO 1&ndash;4</kbd> buttons to <strong>launch that entire row / scene</strong> (<kbd>SHIFT</kbd>: select row; <kbd>ALT</kbd>: capture a new scene row via <code>InsertRowAndCapture</code>). <kbd>SHIFT</kbd> + <kbd>ALT</kbd> + pad creates or deletes a clip.</li>
             </ul>
           </article>
 
@@ -1529,7 +1529,7 @@
             <ul class="card-bullets">
               <li><strong>Row 1 (Steps) &amp; Row 2 (Degrees):</strong> <kbd>SHIFT</kbd>+Row 1 sets loop length (<code>1&ndash;64</code> / <code>AUTO</code>); <kbd>ALT</kbd>+Row 1 toggles <code>115%</code> legato slide (amber). Teal steps = scale chord, cyan = custom MPC-captured chord. Row 2 picks scale degree (blue = root/octave).</li>
               <li><strong>Hold Row 1 Step + Knobs / MPC Pads:</strong> Knobs = <strong>Voicing (<code>1&ndash;8</code>) · Strum (<code>0&ndash;60</code>t) · Gate (<code>25&ndash;400%</code>) · Prob (<code>10&ndash;100%</code>)</strong>. Tap <strong>1&ndash;6 MPC Live pads</strong> while holding a step to stamp any custom polyphonic chord at played velocity.</li>
-              <li><strong>Nav &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages <strong>Bars 1&ndash;4</strong> (<kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> shifts Octave (<kbd>SHIFT</kbd>: transpose Root). <kbd>SELECT</kbd> cycles Scale (<kbd>SHIFT</kbd>: Root). <kbd>SOLO 1&ndash;4</kbd>: Gate (<code>50/90/115/200%</code>) / Strum (<code>0/15/30/50t</code>) / Loop (<kbd>SHIFT</kbd>: clear all 64 steps) / Mutate (<kbd>SHIFT</kbd>: rotate +1).</li>
+              <li><strong>Nav &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars</strong>; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> shifts Octave (<kbd>SHIFT</kbd>: transpose Root). <kbd>SELECT</kbd> cycles Scale (<kbd>SHIFT</kbd>: Root). <kbd>SOLO 1&ndash;4</kbd>: Gate (<code>50/90/115/200%</code>) / Strum (<code>0/15/30/50t</code>) / Loop (<kbd>SHIFT</kbd>: clear all steps) / Mutate (<kbd>SHIFT</kbd>: rotate +1).</li>
             </ul>
             <div class="callout-note callout-blue">
               <strong>Optional 2-Way Clip Bridge Sync (<code>DSEQ*</code> / <code>MSEQ*</code> / <code>PSEQ*</code>):</strong> Works 100% standalone in pure Lua. If you also run <code>mpc-clip-bridge</code> (v1.5.0+, Gen 1 <code>3.11.0.12</code>) and place <code>native/clipbridge_lua.so</code> next to <code>akaiFire.lua</code>, Grid Sequencer reads &amp; edits pre-existing MPC notes live over <code>/run/mpc-ext.sock</code> on a background thread.
@@ -2375,7 +2375,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         if (part === 'solo') return {
           title: 'SOLO 1-4 Side Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' ? 'Launch Scene rows 1-4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'STEP < / STEP > (banks A-H) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))))),
+          tap: m === 'clip' ? 'Launch entire Row / Scene 1–4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'STEP < / STEP > (banks A-H) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))))),
           shift: m === 'clip' ? 'Select scene row.' : (m === 'step' ? 'TC Division: 1/8, 1/16, 1/16T, 1/32.' : ((m === 'dseq' || m === 'mseq') ? 'Clear lane (all 64 steps) & reset length to AUTO.' : (m === 'pseq' ? '3: Clear all 64 steps · 4: Rotate +1 step.' : (m.indexOf('note') === 0 ? 'Jump directly to register pages P4..P1.' : 'Same as tap.')))),
           alt: m === 'clip' ? 'Capture new scene (InsertRowAndCapture).' : (m === 'step' ? 'PAD- / PAD+ (fKey5 / fKey6) / Undo / Redo.' : ((m === 'dseq' || m === 'mseq') ? 'Cycle Euclidean fill (4 / 5 / 7 / 8 / 11 / 16) on lane.' : 'Same as tap.')),
           hold: 'Single press action with live LED feedback.'
