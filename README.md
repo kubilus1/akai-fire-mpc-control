@@ -1,8 +1,12 @@
-# Akai Fire Controller Script for MPC Live (MPC 3.11.0+)
+# Akai Fire Controller Script for MPC (MPC 3.11.0+)
 
-Streamlined **Akai Force + MPC Live III / MPC X companion** script for the **Akai Fire** USB controller (`FL STUDIO FIRE`, Scripting Interface v1.0) running on **MPC 3.11.0+**.
+Custom controller script for using an **Akai Fire** USB controller (`FL STUDIO FIRE`, Scripting Interface v1.0) with **any MPC running MPC 3.11.0+**, bringing clip launching, step/grid sequencing, 64-pad drumming, melodic play, and Q-Link/mix control inspired by the Akai Force, MPC X, and MPC Live III workflows.
 
 For an interactive visual diagram of every mode, knob bank, LED state, OLED layout, and workflow, open the **[live guide on GitHub Pages](https://kubilus1.github.io/akai-fire-mpc-control/)** (or local **[docs.html](docs.html)** in a browser).
+
+> **Compatibility:** Designed to work with any MPC running **MPC 3.11.0+**. Tested on hardware so far on an original **MPC Live I (Gen 1)**; the optional prebuilt `native/clipbridge_lua.so` helper targets Gen 1 (`armv7`).
+>
+> **Use at your own risk:** This is an unofficial community project provided as-is, without warranty of any kind, and is not affiliated with Akai Professional or inMusic. Back up your projects before installing custom scripts or optional addins.
 
 ## Files
 
@@ -18,8 +22,8 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 
 ## Installation & Safe Reloading
 
-1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC Live.
-2. On the MPC Live, open **Preferences → MIDI/Sync** and enable **Unverified Controller Scripts**.
+1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC.
+2. On your MPC, open **Preferences → MIDI/Sync** and enable **Unverified Controller Scripts**.
 3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V17`** on load.
 
 > **Optional 2-way Clip Bridge sync:** The script works 100% standalone with zero extra installs. If you also run **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (v1.5.0+ supports Gen 1 `3.11.0.12`), copy `native/clipbridge_lua.so` next to `akaiFire.lua` to enable live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Akai Fire for MPC Live (3.11+) — Visual Guide</title>
+  <title>Akai Fire for MPC (3.11+) — Visual Guide</title>
   <script>
     (function () {
       try {
@@ -929,7 +929,7 @@
           <rect x="13.6" y="13.5" width="4" height="3" rx="0.8" fill="#22c55e"/>
           <rect x="18.9" y="13.5" width="4" height="3" rx="0.8" fill="#f97316"/>
         </svg>
-        <span>Akai Fire &times; MPC Live</span>
+        <span>Akai Fire &times; MPC</span>
         <span class="brand-sub">MPC 3.11+</span>
       </a>
 
@@ -964,9 +964,12 @@
           <span class="badge">MPC X Q-Links &amp; Direct Modes</span>
           <span class="badge">Native Lua 5.4 Script v1.0</span>
         </div>
-        <h1>Akai Fire Companion Guide for MPC Live</h1>
+        <h1>Akai Fire Companion Guide for MPC</h1>
         <p class="lead">
-          Turns an Akai Fire USB controller into a dedicated companion surface for the original MPC Live running <strong>MPC 3.11.0+</strong>. Launch 16&times;4 clip matrices, step-sequence 16 steps left-to-right, play 64 drum pads or 4-row melodic grids, control Q-Links 1&ndash;16 and track/pad mix levels, and jump directly to flagship MPC screens with live OLED feedback.
+          Turns an Akai Fire USB controller into a dedicated companion surface for <strong>any MPC running MPC 3.11.0+</strong>, with workflows inspired by Akai Force, MPC X, and MPC Live III. Launch 16&times;4 clip matrices, step-sequence 16 steps left-to-right, play 64 drum pads or 4-row melodic grids, control Q-Links 1&ndash;16 and track/pad mix levels, and jump directly to key MPC screens with live OLED feedback.
+        </p>
+        <p class="muted" style="margin: 12px 0 0; font-size: 0.85rem;">
+          Tested on hardware so far on an original <strong>MPC Live I (Gen 1)</strong>. <strong>Use at your own risk</strong> &mdash; unofficial community project provided as-is; back up your projects before installing custom scripts or optional addins.
         </p>
 
         <div class="stats-grid">
@@ -1952,7 +1955,7 @@
             <span class="section-kicker">Setup</span>
             <h2>Installation &amp; Safe Reload</h2>
           </div>
-          <p class="muted">Requires MPC Live running firmware <strong>MPC 3.11.0+</strong> and an Akai Fire connected over USB.</p>
+          <p class="muted">Designed for any MPC running firmware <strong>MPC 3.11.0+</strong> (tested so far on an original <strong>MPC Live I</strong>) with an Akai Fire connected over USB. <strong>Use at your own risk.</strong></p>
         </div>
 
         <div class="steps-grid">
@@ -1979,7 +1982,7 @@ python3 tools/validate_script.py</pre>
           <div class="step-card">
             <span class="step-num">3</span>
             <h3>Enable Unverified Scripts</h3>
-            <p class="muted" style="margin:0; font-size:0.84rem;">On the MPC Live, open <strong>Preferences &rarr; MIDI/Sync</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
+            <p class="muted" style="margin:0; font-size:0.84rem;">On your MPC, open <strong>Preferences &rarr; MIDI/Sync</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
           </div>
 
           <div class="step-card warning">
@@ -2047,7 +2050,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
 
   <footer>
     <div class="container footer-inner">
-      <span>Akai Fire &times; MPC Live Companion Guide &middot; Script Interface v1.0 (MPC 3.11.0+)</span>
+      <span>Akai Fire &times; MPC Companion Guide &middot; Script Interface v1.0 (MPC 3.11.0+) &middot; Unofficial community project &mdash; use at your own risk</span>
       <span>Source files: <code>akaiFire.ini</code> &middot; <code>akaiFire.lua</code> &middot; <code>README.md</code></span>
     </div>
   </footer>
