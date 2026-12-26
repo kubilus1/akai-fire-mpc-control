@@ -2,7 +2,7 @@
 
 Streamlined **Akai Force + MPC Live III / MPC X companion** script for the **Akai Fire** USB controller (`FL STUDIO FIRE`, Scripting Interface v1.0) running on **MPC 3.11.0+**.
 
-For an interactive visual diagram of every mode, knob bank, LED state, OLED layout, and workflow, open **[docs.html](docs.html)** in a browser.
+For an interactive visual diagram of every mode, knob bank, LED state, OLED layout, and workflow, open the **[live guide on GitHub Pages](https://kubilus1.github.io/akai-fire-mpc-control/)** (or local **[docs.html](docs.html)** in a browser).
 
 ## Files
 
