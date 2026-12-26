@@ -1,6 +1,6 @@
 # Roadmap — Future Sequencer Modes & Ideas
 
-Ideas to explore beyond the current **V9** Native MPC 16-Step Sequencer (`STEP`), tailored to the **Akai Fire (16×4 pads, 4 touch knobs, OLED)** paired with **MPC Live (MPC 3.11.0+)**.
+Ideas to explore beyond the current **V17** Native MPC 16-Step Sequencer (`STEP`) and Grid Sequencer (`DSEQ` / `MSEQ` / `PSEQ`), tailored to the **Akai Fire (16×4 pads, 4 touch knobs, OLED)** paired with **MPC Live (MPC 3.11.0+)**.
 
 ---
 
@@ -69,10 +69,13 @@ Leverages having **two physical surfaces** simultaneously:
 
 ---
 
-## 5. Zero-Flash Step Sequencer `Pad Sel` Experiment
+## 5. Zero-Flash Step Sequencer `Pad Sel` — ✅ Implemented in V17
 
-- Investigate optional simulated momentary touch-hold on MPC Live's on-screen **`Pad Sel`** button via `mpc.tui.MouseDown(x, y)` / `MouseUp(x, y)` to eliminate the brief `Main Mode` flash on Row 2 of the Native Step Sequencer.
-- Requires verified coordinates from an actual Gen 1 MPC Live 1280×800 Step Sequencer screenshot so a misaligned tap can never hit **`Clear`** and erase steps.
+- Uses **`mpc.controlSurface.fKey4` (`PAD SEL`)** directly on the active bank (`fKey1..fKey6` map to `TC`, `BAR-`, `BAR+`, `PAD SEL`, `PAD-`, `PAD+` on MPC's Step Sequencer screen), eliminating the `Main Mode` flash without fragile `mpc.tui` touchscreen coordinate clicking. Cross-bank picks (`B–H`) still use the fast `Main Mode` hop fallback.
+
+## 6. Optional 2-Way Clip Bridge Note Sync — ✅ Implemented in V17
+
+- Optional ARMv7 helper (`native/clipbridge_lua.so`) loaded via `package.loadlib()` connects asynchronously on a background `pthread` to **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (`/run/mpc-ext.sock`, protocol v2) so Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`) reads and edits pre-existing MPC clip notes when installed, and silently stays in pure-Lua mode when absent.
 
 ---
 

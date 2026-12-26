@@ -6,7 +6,7 @@
 --
 -- Pad Grid Modes (4 Mode buttons):
 --   PERFORM (toggle) : Clip Matrix Launch (Orange) <-> Track Control Strip (Red)
---   STEP (toggle)    : Native MPC 16-Step Seq (Orange) <-> Track-Aware Creative Seq (Red)
+--   STEP (toggle)    : Step Sequencer (Orange) <-> Grid Sequencer DSEQ/MSEQ (Red; SHIFT+ALT+STEP: Chord PSEQ)
 --   DRUM             : 64-Pad MPC Virtual Pads (4x4 banks A-D or E-H, direct low-latency)
 --   NOTE (toggle)    : Isomorphic 4ths (Orange) <-> 2-Octave Stacked Piano (Red)
 --
@@ -157,8 +157,9 @@ C.ARP_ACTION_NAMES = { "ARP", "NOTE RPT", "RHYTHM", "PATTERN" };
 C.SEQ_DIV_NAMES = { "1/8", "1/16", "1/32" };
 C.SEQ_DIV_PULSES = { 480, 240, 120 };
 C.SEQ_EUCLID_HITS = { 4, 5, 7, 8, 11, 16 };
-C.SEQ_DRUM_LANES = 16;
-C.SEQ_LANE_PAGES = 4;
+C.SEQ_DRUM_LANES = 128;
+C.SEQ_LANE_PAGES = 32;
+C.SEQ_MEL_DEFAULT_PAGE = 15;       -- P16 = MIDI 60..63 (C3..D#3, Middle C on bottom row)
 C.SEQ_MAX_STEPS = 64;
 C.SEQ_MAX_PAGES = 4;
 C.SEQ_LANE_COLORS = {
@@ -185,6 +186,7 @@ C.SHARP_SEMITONES = { [1] = true, [3] = true, [6] = true, [8] = true, [10] = tru
 C.BANK_NAMES = { "A", "B", "C", "D", "E", "F", "G", "H" };
 
 -- Timing & Feature Flags
+C.STARTUP_BANNER = "FIRE READY V17";
 C.ENABLE_APERTURE_OVERLAY = true;
 C.TIMER_INTERVAL_MS = 50;
 C.BLINK_PERIOD_MS = 250;
@@ -196,6 +198,13 @@ C.MAX_OLED_STRIPES_PER_TICK = 2;
 C.OLED_STRIPE_SIZE = 147;
 C.OLED_NUM_STRIPES = 8;
 C.OLED_WIDTH = 128;
+
+-- Optional MPC Clip Bridge helper (used only when clipbridge_lua.so is present)
+C.CB_POLL_SEQ_MS = 250;
+C.CB_POLL_IDLE_MS = 1500;
+C.CB_CMD_TIMEOUT_MS = 2000;
+C.CB_SNAP_PATH = "/tmp/akaifire_cb_snap.txt";
+C.CB_CMD_PATH = "/tmp/akaifire_cb_cmd.txt";
 C.OLED_HEIGHT = 64;
 
 -- Mixer & Tempo tuning
@@ -334,8 +343,9 @@ S.laneSelectVelocity = 0.01;
 S.laneSelectRestoreRec = 0;        -- 0 = none, 1 = restore Record(), 2 = restore Overdub()
 S.savedStepPageBank = 0;
 
--- Track-Aware Creative Sequencer state (DSEQ / PSEQ)
+-- Track-Aware Grid Sequencer state (DSEQ / MSEQ / PSEQ)
 S.seqPatterns = {};
+S.seqPolyChordMode = false;        -- false = MSEQ piano-roll grid (default), true = PSEQ chord seq
 S.seqHeldStep = nil;
 S.seqPrevMpcPadDown = {};
 S.seqRng = 1234567;
@@ -480,11 +490,35 @@ function F.getStepVelocityPercent()
     return math.floor(F.getStepVelocity() * 100 + 0.5);
 end
 
+function F.stepNativeBank(delta)
+    local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+    local nextBank = F.clamp(cur + delta, 0, 7);
+    mpc.controlSurface.pads.CurrentBank.value = nextBank;
+    local firstStep = nextBank * C.PAD_COLS + 1;
+    F.showNotify(string.format("STEPS %d-%d (%s)", firstStep, firstStep + C.PAD_COLS - 1, C.BANK_NAMES[nextBank + 1]));
+end
+
 function F.getCurrentDrumLane()
     if mpc.tracks.currentTrack.Type.value ~= "Drum" then
         return nil;
     end
     return F.clamp(mpc.tracks.currentTrack.currentInstrument.Index.value or 0, 0, 127);
+end
+
+function F.tapControlButton(btn)
+    btn.Press();
+    btn.Release();
+end
+
+function F.isStepPadSelActive()
+    local yellow = 0;
+    for i = 0, 15 do
+        local r, g, b = F.argbToRgb7(mpc.controlSurface.pads[i].Colour.value, 0, 0, 0);
+        if r > 50 and g > 50 and b < 14 then
+            yellow = yellow + 1;
+        end
+    end
+    return yellow >= 8;
 end
 
 function F.restoreLaneSelectRec()
@@ -504,8 +538,20 @@ function F.showNotify(text)
     mpc.ui.ShowTUIFeedback("Akai Fire: " .. S.notifyText);
 end
 
+function F.getNormalTrackCount()
+    local count = F.clamp(mpc.tracks.normalTracks.Count.value or 0, 0, 128);
+    while count < 128 do
+        local name = mpc.tracks.normalTracks[count].Name.value;
+        if name == nil or name == "" then
+            break;
+        end
+        count = count + 1;
+    end
+    return count;
+end
+
 function F.resolveCurrentNormalTrackIndex()
-    local count = mpc.tracks.normalTracks.Count.value;
+    local count = F.getNormalTrackCount();
     if count <= 0 then
         return -1;
     end
@@ -522,6 +568,35 @@ function F.resolveCurrentNormalTrackIndex()
         end
     end
     return -1;
+end
+
+function F.followSingleRecArm(targetNormalIdx)
+    local count = F.getNormalTrackCount();
+    if targetNormalIdx < 0 or targetNormalIdx >= count then
+        return;
+    end
+    local armedCount = 0;
+    local singleArmedIdx = -1;
+    for i = 0, count - 1 do
+        if mpc.tracks.normalTracks[i].RecArm.value then
+            armedCount = armedCount + 1;
+            singleArmedIdx = i;
+        end
+    end
+    if armedCount == 1 and singleArmedIdx ~= targetNormalIdx then
+        mpc.tracks.normalTracks[singleArmedIdx].RecArm.value = false;
+        mpc.tracks.normalTracks[targetNormalIdx].RecArm.value = true;
+    end
+end
+
+function F.selectNormalTrackByIndex(tIdx)
+    if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
+        return false;
+    end
+    local tr = mpc.tracks.normalTracks[tIdx];
+    mpc.tracks.SetCurrentTrack(tr.Name.value);
+    F.followSingleRecArm(tIdx);
+    return true;
 end
 
 function F.getActiveAperture()
@@ -611,7 +686,7 @@ function F.resetState()
     S.shiftHeld = false;
     S.altHeld = false;
     S.patternHeld = false;
-    S.selectTurnedWhilePattern = false;
+    S.patternComboUsed = false;
     S.recHeld = false;
     S.clipQueuedWhileRec = false;
     S.stopHeld = false;
@@ -640,9 +715,27 @@ function F.resetState()
     S.laneSelectTargetPad = 1;
     S.laneSelectVelocity = 0.01;
     S.laneSelectRestoreRec = 0;
+    S.laneSelectUseFKey = false;
+    S.laneSelectPadSelRetries = 0;
     S.savedStepPageBank = 0;
 
+    S.cbLib = nil;
+    S.cbReady = false;
+    S.cbEpoch = 0;
+    S.cbRev = 0;
+    S.cbCol = -1;
+    S.cbRow = -1;
+    S.cbSeqMode = 0;
+    S.cbClipLen = 0;
+    S.cbLastSnapSeq = 0;
+    S.cbLastCmdId = 0;
+    S.cbLastCmdTime = 0;
+    S.cbLastPollTime = 0;
+    S.cbLastActiveFlag = false;
+    S.cbUseFileFallback = false;
+
     S.seqPatterns = {};
+    S.seqPolyChordMode = false;
     S.seqHeldStep = nil;
     S.seqPrevMpcPadDown = {};
     for p = 1, 16 do
@@ -828,7 +921,13 @@ function F.getModeShortLabel()
     elseif S.padMode == C.MODE_STEP then
         return "STEP";
     elseif S.padMode == C.MODE_SEQ then
-        return F.isDrumTrack() and "DSEQ" or "PSEQ";
+        local suffix = F.isClipBridgeReady() and "*" or "";
+        if F.isDrumTrack() then
+            return "DSEQ" .. suffix;
+        elseif S.seqPolyChordMode then
+            return "PSEQ" .. suffix;
+        end
+        return "MSEQ" .. suffix;
     elseif S.padMode == C.MODE_DRUM then
         return "DRUM";
     elseif S.padMode == C.MODE_NOTE_PIANO then
@@ -898,19 +997,21 @@ function F.renderOledBuffer()
             F.getLanePadLabel(S.nativeStepLane), C.BANK_NAMES[S.nativeStepBank + 1], F.getStepVelocityPercent());
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
-        if F.isDrumTrack() then
-            local d = pat.drum;
-            local lane = d.lanes[d.activeLane];
-            if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "drum" then
-                local st = d.lanes[S.seqHeldStep.laneIdx].steps[S.seqHeldStep.stepIdx];
-                line3 = string.format("L%d S%02d V%d P%d R%d N%+d",
-                    S.seqHeldStep.laneIdx, S.seqHeldStep.stepIdx,
-                    math.floor(st.vel * 100 + 0.5), st.prob, st.ratchet, st.nudge);
+        if not F.isChordSeqActive() then
+            local grid, isDrum = F.getActiveGridState(pat);
+            if S.seqHeldStep ~= nil and S.seqHeldStep.kind == "grid" then
+                local lane = F.getGridLane(grid, S.seqHeldStep.laneIdx);
+                local st = lane.steps[S.seqHeldStep.stepIdx];
+                local midTag = isDrum and ("R" .. tostring(st.ratchet)) or ("G" .. tostring(st.gate));
+                line3 = string.format("%s S%02d V%d P%d %s %+d",
+                    F.getGridLaneLabel(isDrum, S.seqHeldStep.laneIdx), S.seqHeldStep.stepIdx,
+                    math.floor(st.vel * 100 + 0.5), st.prob, midTag, st.nudge);
             else
-                line3 = string.format("B%d L%d %s %s %s",
-                    d.stepPage + 1, d.activeLane, F.getLanePadLabel(lane.padIdx),
-                    (lane.length > 0) and ("L" .. tostring(lane.length)) or "AUTO",
-                    C.SEQ_DIV_NAMES[d.divIdx]);
+                local lane = grid.lanes[grid.activeLane];
+                local lenLbl = (lane and lane.length > 0) and ("L" .. tostring(lane.length)) or "AUTO";
+                line3 = string.format("B%d P%d %s %s %s",
+                    grid.stepPage + 1, grid.lanePage + 1, F.getGridLaneLabel(isDrum, grid.activeLane),
+                    lenLbl, C.SEQ_DIV_NAMES[grid.divIdx]);
             end
         else
             local p = pat.poly;
@@ -1324,7 +1425,7 @@ end
 
 function F.refreshTrackPads()
     local originX = F.getActiveTrackOriginX();
-    local normalCount = mpc.tracks.normalTracks.Count.value;
+    local normalCount = F.getNormalTrackCount();
     local curName = mpc.tracks.currentTrack.Name.value;
 
     for col = 0, C.PAD_COLS - 1 do
@@ -1369,9 +1470,34 @@ function F.refreshTrackPads()
     end
 end
 
+function F.renderVelocityBarRow(row, level)
+    local selCol = F.clamp(level, 1, 16) - 1;
+    local rowBase = row * C.PAD_COLS;
+    for col = 0, C.PAD_COLS - 1 do
+        local idx = rowBase + col;
+        if col == selCol then
+            F.setDesiredPadRGB(idx, 127, 127, 127);
+        elseif col < selCol then
+            if col <= 4 then
+                F.setDesiredPadRGB(idx, 0, 48, 110);
+            elseif col <= 8 then
+                F.setDesiredPadRGB(idx, 16, 96, 20);
+            elseif col <= 11 then
+                F.setDesiredPadRGB(idx, 110, 76, 0);
+            else
+                F.setDesiredPadRGB(idx, 127, 24, 0);
+            end
+        elseif col == 3 or col == 7 or col == 11 or col == 15 then
+            F.setDesiredPadRGB(idx, 8, 8, 12);
+        else
+            F.setDesiredPadRGB(idx, 0, 0, 0);
+        end
+    end
+end
+
 function F.refreshStepPads()
     local curName = mpc.tracks.currentTrack.Name.value;
-    local normalCount = mpc.tracks.normalTracks.Count.value;
+    local normalCount = F.getNormalTrackCount();
     local originX = F.getActiveTrackOriginX();
 
     -- Row 0: Steps 1-16 mirroring live MPC physical pad colours
@@ -1420,26 +1546,7 @@ function F.refreshStepPads()
     end
 
     -- Row 3: 16-level Step Velocity Bar (6%..100%)
-    local selCol = F.clamp(S.stepVelocityLevel, 1, 16) - 1;
-    for col = 0, C.PAD_COLS - 1 do
-        if col == selCol then
-            F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 127, 127, 127);
-        elseif col < selCol then
-            if col <= 4 then
-                F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 0, 48, 110);
-            elseif col <= 8 then
-                F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 16, 96, 20);
-            elseif col <= 11 then
-                F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 110, 76, 0);
-            else
-                F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 127, 24, 0);
-            end
-        elseif col == 3 or col == 7 or col == 11 or col == 15 then
-            F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 8, 8, 12);
-        else
-            F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 0, 0, 0);
-        end
-    end
+    F.renderVelocityBarRow(3, S.stepVelocityLevel);
 end
 
 function F.refreshDrumPads()
@@ -1555,10 +1662,10 @@ function F.refreshRowLEDs()
         end
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
-        if F.isDrumTrack() then
-            local d = pat.drum;
+        if not F.isChordSeqActive() then
+            local grid = F.getActiveGridState(pat);
             for i = 1, 4 do
-                local active = ((d.lanePage * C.PAD_ROWS + i) == d.activeLane);
+                local active = (F.gridRowToLaneIdx(grid, i - 1) == grid.activeLane);
                 F.sendButtonLED(C.ROW_NOTES[i], active and C.LED_BRIGHT or C.LED_DIM);
                 F.sendButtonLED(C.ROW_LED_CCS[i], active and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
             end
@@ -1659,23 +1766,30 @@ function F.refreshNavLEDs()
         F.sendButtonLED(C.NOTE_GRID_LEFT, S.noteBaseOffset > 0 and C.LED_BRIGHT or C.LED_OFF);
         F.sendButtonLED(C.NOTE_GRID_RIGHT, S.noteBaseOffset < maxBase and C.LED_BRIGHT or C.LED_OFF);
     elseif S.padMode == C.MODE_STEP then
-        local curStepBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
-        F.sendButtonLED(C.NOTE_PAT_UP, S.nativeStepBank < 7 and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_PAT_DOWN, S.nativeStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_GRID_LEFT, curStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_GRID_RIGHT, curStepBank < 7 and C.LED_BRIGHT or C.LED_OFF);
+        if S.shiftHeld then
+            F.sendButtonLED(C.NOTE_PAT_UP, C.LED_BRIGHT);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, C.LED_BRIGHT);
+            F.sendButtonLED(C.NOTE_GRID_LEFT, C.LED_BRIGHT);
+            F.sendButtonLED(C.NOTE_GRID_RIGHT, C.LED_BRIGHT);
+        else
+            local curStepBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+            F.sendButtonLED(C.NOTE_PAT_UP, S.nativeStepBank < 7 and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, S.nativeStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_GRID_LEFT, curStepBank > 0 and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_GRID_RIGHT, curStepBank < 7 and C.LED_BRIGHT or C.LED_OFF);
+        end
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
-        if F.isDrumTrack() then
-            local d = pat.drum;
-            F.sendButtonLED(C.NOTE_PAT_UP, d.lanePage < (C.SEQ_LANE_PAGES - 1) and C.LED_BRIGHT or C.LED_OFF);
-            F.sendButtonLED(C.NOTE_PAT_DOWN, d.lanePage > 0 and C.LED_BRIGHT or C.LED_OFF);
+        if not F.isChordSeqActive() then
+            local grid = F.getActiveGridState(pat);
+            F.sendButtonLED(C.NOTE_PAT_UP, grid.lanePage < (C.SEQ_LANE_PAGES - 1) and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, grid.lanePage > 0 and C.LED_BRIGHT or C.LED_OFF);
             if S.shiftHeld then
-                F.sendButtonLED(C.NOTE_GRID_LEFT, d.divIdx > 1 and C.LED_BRIGHT or C.LED_DIM);
-                F.sendButtonLED(C.NOTE_GRID_RIGHT, d.divIdx < #C.SEQ_DIV_NAMES and C.LED_BRIGHT or C.LED_DIM);
+                F.sendButtonLED(C.NOTE_GRID_LEFT, grid.divIdx > 1 and C.LED_BRIGHT or C.LED_DIM);
+                F.sendButtonLED(C.NOTE_GRID_RIGHT, grid.divIdx < #C.SEQ_DIV_NAMES and C.LED_BRIGHT or C.LED_DIM);
             else
-                F.sendButtonLED(C.NOTE_GRID_LEFT, d.stepPage > 0 and C.LED_BRIGHT or C.LED_OFF);
-                F.sendButtonLED(C.NOTE_GRID_RIGHT, d.stepPage < (C.SEQ_MAX_PAGES - 1) and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_LEFT, grid.stepPage > 0 and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_RIGHT, grid.stepPage < (C.SEQ_MAX_PAGES - 1) and C.LED_BRIGHT or C.LED_OFF);
             end
         else
             local p = pat.poly;
@@ -1841,6 +1955,9 @@ function F.setPadMode(newMode)
         if not F.isPopupOpen() and curEngineMode ~= "Grid View" then
             mpc.engineMode.RequestModeChange("Grid View");
         end
+        if S.cbLib ~= nil then
+            F.requestClipBridgeSync();
+        end
         F.applyKnobMappings();
     end
 
@@ -1855,7 +1972,13 @@ function F.setPadMode(newMode)
     elseif newMode == C.MODE_STEP then
         F.showNotify("STEP SEQ " .. F.getLanePadLabel(S.nativeStepLane));
     elseif newMode == C.MODE_SEQ then
-        F.showNotify(F.isDrumTrack() and "DRUM POLY SEQ" or "POLY CHORD SEQ");
+        if F.isDrumTrack() then
+            F.showNotify("GRID SEQ DRUM");
+        elseif S.seqPolyChordMode then
+            F.showNotify("GRID SEQ CHORD");
+        else
+            F.showNotify("GRID SEQ PIANO");
+        end
     elseif newMode == C.MODE_DRUM then
         local firstBank = S.drumBankGroup * 4 + 1;
         F.showNotify(string.format("DRUMS %s-%s", C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
@@ -1874,15 +1997,17 @@ function F.setPadMode(newMode)
     S.oledDirty = true;
 end
 
--- Fast Main Mode lane-select hop (safely pauses/restores REC/OVERDUB to avoid ghost notes)
+-- Lane select: zero-flash fKey4 Pad Sel on active bank, Main Mode hop fallback across banks
+-- (safely pauses/restores REC/OVERDUB to avoid ghost notes)
 
 function F.startLaneSelect(bank, pad1Based)
     if F.isPopupOpen() then
         F.showNotify("CLOSE POPUP FIRST");
         return;
     end
+    local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
     if S.laneSelectStage == 0 then
-        S.savedStepPageBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+        S.savedStepPageBank = curBank;
         if mpc.sequencer.RecordState.value ~= 0 then
             S.laneSelectRestoreRec = 1;
             mpc.sequencer.RecordOff();
@@ -1896,15 +2021,61 @@ function F.startLaneSelect(bank, pad1Based)
     S.laneSelectTargetBank = F.clamp(bank, 0, 7);
     S.laneSelectTargetPad = F.clamp(pad1Based, 1, 16);
     S.laneSelectVelocity = S.altHeld and 0.01 or F.getStepVelocity();
-    mpc.engineMode.RequestModeChange("Main Mode");
-    S.laneSelectStage = 2;
     S.laneSelectTime = akaiFire.timer.Now();
+
+    if mpc.engineMode.CurrentMode.value == "Step Sequencer" and S.laneSelectTargetBank == curBank then
+        S.laneSelectUseFKey = true;
+        S.laneSelectPadSelRetries = 0;
+        if not F.isStepPadSelActive() then
+            F.tapControlButton(mpc.controlSurface.fKey4);
+        end
+        S.laneSelectStage = 11;
+    else
+        S.laneSelectUseFKey = false;
+        mpc.engineMode.RequestModeChange("Main Mode");
+        S.laneSelectStage = 2;
+    end
 end
 
 function F.advanceLaneSelectMachine()
     if S.laneSelectStage == 0 then
         return;
     end
+    -- Zero-flash fKey4 Pad Sel path (active bank)
+    if S.laneSelectStage == 11 then
+        if F.isStepPadSelActive() or F.elapsedMs(S.laneSelectTime) >= 100 then
+            mpc.controlSurface.pads.Press(S.laneSelectTargetPad, S.laneSelectVelocity);
+            mpc.controlSurface.pads.Release(S.laneSelectTargetPad);
+            S.nativeStepLane = S.laneSelectTargetBank * 16 + (S.laneSelectTargetPad - 1);
+            S.laneSelectStage = 12;
+            S.laneSelectTime = akaiFire.timer.Now();
+        end
+        return;
+    elseif S.laneSelectStage == 12 then
+        if F.elapsedMs(S.laneSelectTime) >= C.LANE_SELECT_DELAY_MS then
+            if F.isStepPadSelActive() then
+                F.tapControlButton(mpc.controlSurface.fKey4);
+            end
+            F.restoreLaneSelectRec();
+            local prefix = (S.laneSelectVelocity <= 0.02) and "SILENT " or "LANE ";
+            F.showNotify(prefix .. F.getLanePadLabel(S.nativeStepLane));
+            S.laneSelectStage = 0;
+            S.laneSelectUseFKey = false;
+            F.refreshTransportLEDs();
+            F.refreshStepPads();
+            S.oledDirty = true;
+        elseif F.elapsedMs(S.laneSelectTime) >= C.LANE_SELECT_TIMEOUT_MS then
+            if F.isStepPadSelActive() then
+                F.tapControlButton(mpc.controlSurface.fKey4);
+            end
+            F.restoreLaneSelectRec();
+            S.laneSelectStage = 0;
+            S.laneSelectUseFKey = false;
+        end
+        return;
+    end
+
+    -- Cross-bank fallback Main Mode hop
     if S.laneSelectStage == 2 then
         if mpc.engineMode.CurrentMode.value == "Main Mode" then
             mpc.controlSurface.pads.CurrentBank.value = S.laneSelectTargetBank;
@@ -1966,7 +2137,7 @@ function F.handleClipPad(col, row)
         end
         if ap.ActiveMatrix.value ~= "Master" then
             local gCol = ap.ToGlobalColumn(col);
-            if gCol >= 0 and gCol < mpc.tracks.normalTracks.Count.value then
+            if gCol >= 0 and gCol < F.getNormalTrackCount() then
                 mpc.tracks.normalTracks[gCol].RecArm.value = true;
             end
         end
@@ -2011,6 +2182,10 @@ function F.handleClipPad(col, row)
     elseif S.altHeld then
         ap.SelectClip(col, row);
         ap.SelectTrack(col);
+        local newIdx = F.resolveCurrentNormalTrackIndex();
+        if newIdx >= 0 then
+            F.followSingleRecArm(newIdx);
+        end
     else
         ap.TriggerClip(col, row);
     end
@@ -2018,7 +2193,7 @@ end
 
 function F.handleTrackPad(col, row)
     local tIdx = F.getActiveTrackOriginX() + col;
-    if tIdx < 0 or tIdx >= mpc.tracks.normalTracks.Count.value then
+    if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
         return;
     end
     local tr = mpc.tracks.normalTracks[tIdx];
@@ -2030,7 +2205,7 @@ function F.handleTrackPad(col, row)
         return;
     end
     if row == 0 then
-        mpc.tracks.SetCurrentTrack(tr.Name.value);
+        F.selectNormalTrackByIndex(tIdx);
     elseif row == 1 then
         tr.Mute.value = not tr.Mute.value;
     elseif row == 2 then
@@ -2057,13 +2232,12 @@ function F.handleStepPad(col, row)
         F.startLaneSelect(S.nativeStepBank, col + 1);
     elseif row == 2 then
         local tIdx = F.getActiveTrackOriginX() + col;
-        if tIdx < 0 or tIdx >= mpc.tracks.normalTracks.Count.value then
+        if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
             return;
         end
-        local tr = mpc.tracks.normalTracks[tIdx];
         F.restoreLaneSelectRec();
         S.laneSelectStage = 0;
-        mpc.tracks.SetCurrentTrack(tr.Name.value);
+        F.selectNormalTrackByIndex(tIdx);
         local lane = F.getCurrentDrumLane();
         if lane ~= nil then
             S.nativeStepLane = lane;
@@ -2080,7 +2254,7 @@ function F.handleStepPad(col, row)
     end
 end
 
--- Track-Aware Creative Sequencer (DSEQ: 4-Lane Polyrhythmic Drum / PSEQ: Polyphonic Melodic & Chord)
+--------- Grid Sequencer (DSEQ: Drum Grid / MSEQ: Piano-Roll Grid / PSEQ: Chord) -------
 
 function F.seqNextRand(maxVal)
     S.seqRng = (S.seqRng * 1664525 + 1013904223) & 0xFFFFFFFF;
@@ -2166,6 +2340,93 @@ function F.getSeqLoopPulses()
     return 3840;
 end
 
+function F.isChordSeqActive()
+    return (not F.isDrumTrack()) and S.seqPolyChordMode;
+end
+
+function F.getActiveGridState(pat)
+    if F.isDrumTrack() then
+        return pat.drum, true;
+    end
+    return pat.melGrid, false;
+end
+
+function F.getMidiNoteLabel(midiNote)
+    local clamped = F.clamp(midiNote, 0, 127);
+    local name = C.NOTE_NAMES[(clamped % 12) + 1];
+    local oct = (clamped // 12) - 2;
+    return name .. tostring(oct);
+end
+
+function F.getGridLaneLabel(isDrum, laneIdx)
+    if isDrum then
+        return F.getLanePadLabel(laneIdx - 1);
+    end
+    return F.getMidiNoteLabel(laneIdx - 1);
+end
+
+function F.getGridLaneMidiNote(isDrum, laneIdx)
+    if isDrum then
+        return F.clamp(36 + (laneIdx - 1), 0, 127);
+    end
+    return F.clamp(laneIdx - 1, 0, 127);
+end
+
+function F.getGridLaneRgb(isDrum, laneIdx)
+    if isDrum then
+        local fb = C.SEQ_LANE_COLORS[((laneIdx - 1) % 4) + 1];
+        local lr, lg, lb = F.argbToRgb7(mpc.controlSurface.pads.virtual[laneIdx - 1].Colour.value, fb[1], fb[2], fb[3]);
+        if lr == 0 and lg == 0 and lb == 0 then
+            return fb[1], fb[2], fb[3];
+        end
+        return lr, lg, lb;
+    end
+    local semi = (laneIdx - 1) % 12;
+    if semi == 0 then
+        return 0, 68, 127;
+    elseif C.SHARP_SEMITONES[semi] then
+        return 92, 16, 127;
+    end
+    return 0, 108, 84;
+end
+
+function F.gridRowToLaneIdx(grid, row)
+    -- Match MPC Grid View bottom-to-top: row 3 (bottom) = lowest pad/note, row 0 (top) = highest pad/note
+    return grid.lanePage * C.PAD_ROWS + (C.PAD_ROWS - row);
+end
+
+function F.getGridLane(grid, laneIdx)
+    local lane = grid.lanes[laneIdx];
+    if lane ~= nil then
+        return lane;
+    end
+    local steps = {};
+    for s = 1, C.SEQ_MAX_STEPS do
+        steps[s] = { active = false, vel = 0.85, prob = 100, ratchet = 1, gate = 90, nudge = 0 };
+    end
+    lane = {
+        padIdx = laneIdx - 1,
+        length = 0,
+        euclidIdx = 0,
+        eventHandles = {},
+        useClip = false,
+        steps = steps,
+    };
+    grid.lanes[laneIdx] = lane;
+    return lane;
+end
+
+function F.setGridLanePage(grid, isDrum, nextPage)
+    grid.lanePage = F.clamp(nextPage, 0, C.SEQ_LANE_PAGES - 1);
+    local firstIdx = grid.lanePage * C.PAD_ROWS + 1;
+    local lastIdx = firstIdx + C.PAD_ROWS - 1;
+    grid.activeLane = firstIdx;
+    F.showNotify(string.format("P%d %s-%s",
+        grid.lanePage + 1,
+        F.getGridLaneLabel(isDrum, firstIdx),
+        F.getGridLaneLabel(isDrum, lastIdx)));
+end
+
 function F.getSeqPattern()
     local _, targetTag = F.useSelectedClipEvents();
     local trackName = mpc.tracks.currentTrack.Name.value or "";
@@ -2173,22 +2434,6 @@ function F.getSeqPattern()
     local pat = S.seqPatterns[key];
     if pat ~= nil then
         return pat;
-    end
-
-    local lanes = {};
-    for l = 1, C.SEQ_DRUM_LANES do
-        local steps = {};
-        for s = 1, C.SEQ_MAX_STEPS do
-            steps[s] = { active = false, vel = 0.85, prob = 100, ratchet = 1, nudge = 0 };
-        end
-        lanes[l] = {
-            padIdx = l - 1,
-            length = 0,
-            euclidIdx = 0,
-            eventHandles = {},
-            useClip = false,
-            steps = steps,
-        };
     end
 
     local polySteps = {};
@@ -2208,7 +2453,14 @@ function F.getSeqPattern()
     end
 
     pat = {
-        drum = { activeLane = 1, lanePage = 0, stepPage = 0, divIdx = 2, lanes = lanes },
+        drum = { activeLane = 1, lanePage = 0, stepPage = 0, divIdx = 2, lanes = {} },
+        melGrid = {
+            activeLane = C.SEQ_MEL_DEFAULT_PAGE * C.PAD_ROWS + 1,
+            lanePage = C.SEQ_MEL_DEFAULT_PAGE,
+            stepPage = 0,
+            divIdx = 2,
+            lanes = {},
+        },
         poly = {
             divIdx = 2,
             length = 0,
@@ -2298,33 +2550,317 @@ function F.getSeqEmitSteps(stepsTbl, explicitLen, divIdx)
     return total, total;
 end
 
-function F.syncDrumLaneEvents(pat, laneIdx)
-    local d = pat.drum;
-    local lane = d.lanes[laneIdx];
-    for _, ev in ipairs(lane.eventHandles) do
-        F.seqDeleteEvent(lane.useClip, ev);
+--------- Optional MPC Clip Bridge (2-way note sync if installed) ---------
+
+function F.getScriptDir()
+    if type(debug) ~= "table" or type(debug.getinfo) ~= "function" then
+        return nil;
     end
-    lane.eventHandles = {};
+    local ok, info = pcall(debug.getinfo, 1, "S");
+    if not ok or type(info) ~= "table" or type(info.source) ~= "string" then
+        return nil;
+    end
+    local src = info.source;
+    if src:sub(1, 1) == "@" then
+        src = src:sub(2);
+    end
+    local dir = src:match("^(.*[/\\])");
+    return dir;
+end
+
+function F.initClipBridge()
+    S.cbLib = nil;
+    if type(package) ~= "table" or type(package.loadlib) ~= "function" then
+        return;
+    end
+    local dir = F.getScriptDir();
+    if dir == nil then
+        return;
+    end
+    local soPath = dir .. "clipbridge_lua.so";
+    local okStart, startFn = pcall(package.loadlib, soPath, "fire_cb_start");
+    local okStop, stopFn = pcall(package.loadlib, soPath, "fire_cb_stop");
+    local okPoll, pollFn = pcall(package.loadlib, soPath, "fire_cb_poll");
+    local okCmd, cmdFn = pcall(package.loadlib, soPath, "fire_cb_cmd");
+    if not (okStart and type(startFn) == "function"
+        and okStop and type(stopFn) == "function"
+        and okPoll and type(pollFn) == "function"
+        and okCmd and type(cmdFn) == "function") then
+        return;
+    end
+    local started = pcall(startFn);
+    if not started then
+        return;
+    end
+    S.cbLib = {
+        start = startFn,
+        stop = stopFn,
+        poll = pollFn,
+        cmd = cmdFn,
+    };
+    S.cbLastPollTime = akaiFire.timer.Now();
+end
+
+function F.isClipBridgeReady()
+    return S.cbLib ~= nil and S.cbReady and S.cbCol >= 0 and S.cbRow >= 0;
+end
+
+function F.sendClipBridgeCmd(cmdStr)
+    if S.cbLib == nil or type(cmdStr) ~= "string" or #cmdStr == 0 then
+        return false;
+    end
+    if S.cbUseFileFallback then
+        local wok = pcall(mpc.filesystem.Write, C.CB_CMD_PATH, cmdStr, "w");
+        if not wok then
+            return false;
+        end
+        return pcall(S.cbLib.cmd);
+    end
+    return pcall(S.cbLib.cmd, cmdStr);
+end
+
+function F.requestClipBridgeSync()
+    if S.cbLib == nil then
+        return;
+    end
+    S.cbLastCmdId = S.cbLastCmdId + 1;
+    S.cbLastCmdTime = akaiFire.timer.Now();
+    F.sendClipBridgeCmd(string.format("SYNC,%d", S.cbLastCmdId));
+end
+
+function F.hydrateSeqFromClipBridge(notes)
+    local pat = F.getSeqPattern();
+    local isDrum = F.isDrumTrack();
+    local grid = isDrum and pat.drum or pat.melGrid;
+    local stepPulses = C.SEQ_DIV_PULSES[grid.divIdx];
+
+    for _, ln in pairs(grid.lanes) do
+        for s = 1, C.SEQ_MAX_STEPS do
+            ln.steps[s].active = false;
+            ln.steps[s].ratchet = 1;
+            ln.steps[s].nudge = 0;
+        end
+        ln.eventHandles = {};
+    end
+
+    if isDrum then
+        local hitCounts = {};
+        for _, nt in ipairs(notes) do
+            local laneIdx = nt.note - 36 + 1;
+            if laneIdx >= 1 and laneIdx <= C.SEQ_DRUM_LANES then
+                local stepIdx = F.clamp(math.floor(nt.tick / stepPulses + 0.5) + 1, 1, C.SEQ_MAX_STEPS);
+                local key = laneIdx * 100 + stepIdx;
+                local cnt = (hitCounts[key] or 0) + 1;
+                hitCounts[key] = cnt;
+                local lane = F.getGridLane(grid, laneIdx);
+                local st = lane.steps[stepIdx];
+                if cnt == 1 then
+                    st.active = true;
+                    st.vel = F.clamp(nt.vel / 127.0, 0.01, 1.0);
+                    st.prob = F.clamp(nt.prob, 0, 100);
+                    local nudge = nt.tick - (stepIdx - 1) * stepPulses;
+                    st.nudge = (math.abs(nudge) <= stepPulses // 2) and nudge or 0;
+                    st.ratchet = 1;
+                else
+                    st.ratchet = F.clamp(cnt, 1, 8);
+                end
+            end
+        end
+    else
+        local poly = pat.poly;
+        local polyStepPulses = C.SEQ_DIV_PULSES[poly.divIdx];
+        for s = 1, C.SEQ_MAX_STEPS do
+            poly.steps[s].active = false;
+            poly.steps[s].customNotes = nil;
+        end
+        poly.eventHandles = {};
+
+        for _, nt in ipairs(notes) do
+            local laneIdx = F.clamp(nt.note + 1, 1, 128);
+            local stepIdx = F.clamp(math.floor(nt.tick / stepPulses + 0.5) + 1, 1, C.SEQ_MAX_STEPS);
+            local lane = F.getGridLane(grid, laneIdx);
+            local st = lane.steps[stepIdx];
+            st.active = true;
+            st.vel = F.clamp(nt.vel / 127.0, 0.01, 1.0);
+            st.prob = F.clamp(nt.prob, 0, 100);
+            st.gate = F.clamp(math.floor(nt.len * 100 / stepPulses + 0.5), 25, 400);
+            local nudge = nt.tick - (stepIdx - 1) * stepPulses;
+            st.nudge = (math.abs(nudge) <= stepPulses // 2) and nudge or 0;
+
+            local pIdx = F.clamp(math.floor(nt.tick / polyStepPulses + 0.5) + 1, 1, C.SEQ_MAX_STEPS);
+            local pst = poly.steps[pIdx];
+            if not pst.active then
+                pst.active = true;
+                pst.vel = F.clamp(nt.vel / 127.0, 0.01, 1.0);
+                pst.prob = F.clamp(nt.prob, 0, 100);
+                pst.gate = F.clamp(math.floor(nt.len * 100 / polyStepPulses + 0.5), 25, 400);
+                pst.customNotes = { nt.note };
+            else
+                pst.customNotes[#pst.customNotes + 1] = nt.note;
+            end
+        end
+    end
+
+    F.refreshSeqPads();
+    S.oledDirty = true;
+end
+
+function F.parseClipBridgeSnapshot(raw)
+    if type(raw) ~= "string" or raw:sub(1, 3) ~= "V1," then
+        return;
+    end
+    local semiPos = raw:find(";", 1, true);
+    local hdr = semiPos and raw:sub(1, semiPos - 1) or raw;
+    local snapSeq, cmdAck, ready, epoch, rev, selCol, selRow, seqMode, clipLen = hdr:match(
+        "^V1,(%d+),(%d+),(%d+),(%d+),(%d+),(-?%d+),(-?%d+),(%d+),(%d+)$"
+    );
+    if snapSeq == nil then
+        return;
+    end
+    snapSeq = tonumber(snapSeq);
+    cmdAck = tonumber(cmdAck);
+    if snapSeq == S.cbLastSnapSeq then
+        return;
+    end
+    if cmdAck < S.cbLastCmdId and F.elapsedMs(S.cbLastCmdTime) < C.CB_CMD_TIMEOUT_MS then
+        return;
+    end
+    S.cbLastSnapSeq = snapSeq;
+
+    local wasReady = S.cbReady;
+    S.cbReady = (tonumber(ready) == 1);
+    S.cbEpoch = tonumber(epoch);
+    S.cbRev = tonumber(rev);
+    S.cbCol = tonumber(selCol);
+    S.cbRow = tonumber(selRow);
+    S.cbSeqMode = tonumber(seqMode);
+    S.cbClipLen = tonumber(clipLen);
+
+    if S.cbReady and not wasReady then
+        F.showNotify("CLIP BRIDGE ON");
+        S.oledDirty = true;
+    elseif not S.cbReady and wasReady then
+        S.oledDirty = true;
+    end
+
+    if S.cbReady and S.padMode == C.MODE_SEQ and S.seqHeldStep == nil then
+        local notes = {};
+        if semiPos ~= nil then
+            local body = raw:sub(semiPos + 1);
+            for nStr, tStr, vStr, lStr, pStr in body:gmatch("(%d+),(%d+),(%d+),(%d+),(%d+)") do
+                notes[#notes + 1] = {
+                    note = tonumber(nStr),
+                    tick = tonumber(tStr),
+                    vel = tonumber(vStr),
+                    len = tonumber(lStr),
+                    prob = tonumber(pStr),
+                };
+            end
+        end
+        F.hydrateSeqFromClipBridge(notes);
+    end
+end
+
+function F.pollClipBridge()
+    if S.cbLib == nil then
+        return;
+    end
+    local wantActive = (S.padMode == C.MODE_SEQ);
+    if wantActive ~= S.cbLastActiveFlag then
+        S.cbLastActiveFlag = wantActive;
+        F.sendClipBridgeCmd(wantActive and "ACTIVE,1" or "ACTIVE,0");
+    end
+
+    local interval = wantActive and C.CB_POLL_SEQ_MS or C.CB_POLL_IDLE_MS;
+    if F.elapsedMs(S.cbLastPollTime) < interval then
+        return;
+    end
+    S.cbLastPollTime = akaiFire.timer.Now();
+
+    local ok, snap = pcall(S.cbLib.poll);
+    if ok and type(snap) == "string" and #snap > 0 then
+        S.cbUseFileFallback = false;
+        F.parseClipBridgeSnapshot(snap);
+        return;
+    end
+    if ok and snap == nil then
+        local rok, raw = pcall(mpc.filesystem.Read, C.CB_SNAP_PATH);
+        if rok and type(raw) == "string" and raw:sub(1, 3) == "V1," then
+            S.cbUseFileFallback = true;
+            F.parseClipBridgeSnapshot(raw);
+        end
+    end
+end
+
+function F.syncGridLaneEvents(pat, laneIdx)
+    local grid, isDrum = F.getActiveGridState(pat);
+    local lane = F.getGridLane(grid, laneIdx);
 
     if not F.isSeqSupportedTrack() then
         F.showNotify("UNSUPPORTED TRK");
         return;
     end
 
+    local stepPulses = C.SEQ_DIV_PULSES[grid.divIdx];
+    local totalSteps, loopLen = F.getSeqEmitSteps(lane.steps, lane.length, grid.divIdx);
+    local midiNote = F.getGridLaneMidiNote(isDrum, laneIdx);
+
+    if F.isClipBridgeReady() then
+        local parts = {};
+        for t = 0, totalSteps - 1 do
+            local st = lane.steps[(t % loopLen) + 1];
+            if st.active then
+                local vel7 = F.clamp(math.floor(st.vel * 127 + 0.5), 1, 127);
+                local prob = F.clamp(math.floor(st.prob + 0.5), 0, 100);
+                if isDrum and st.ratchet > 1 then
+                    local rCount = F.clamp(st.ratchet, 2, 8);
+                    local subStep = math.max(10, stepPulses // rCount);
+                    local subLen = math.max(20, math.floor((stepPulses * 0.85) / rCount));
+                    for r = 0, rCount - 1 do
+                        if #parts >= 512 then
+                            break;
+                        end
+                        local tc = math.max(0, t * stepPulses + st.nudge + r * subStep);
+                        parts[#parts + 1] = string.format("%d,%d,%d,%d,%d", midiNote, tc, vel7, subLen, prob);
+                    end
+                elseif #parts < 512 then
+                    local tc = math.max(0, t * stepPulses + st.nudge);
+                    local noteLen = isDrum
+                        and math.max(40, math.floor(stepPulses * 0.85))
+                        or math.max(30, math.floor(stepPulses * st.gate / 100));
+                    parts[#parts + 1] = string.format("%d,%d,%d,%d,%d", midiNote, tc, vel7, noteLen, prob);
+                end
+            end
+        end
+        local endTick = math.max(S.cbClipLen or 0, totalSteps * stepPulses);
+        S.cbLastCmdId = S.cbLastCmdId + 1;
+        S.cbLastCmdTime = akaiFire.timer.Now();
+        local hdr = string.format("REPLACE,%d,%d,%d,%d,0,%d,%d,%d",
+            S.cbLastCmdId, S.cbCol, S.cbRow, midiNote, endTick, S.cbEpoch or 0, #parts);
+        local payload = (#parts > 0) and (hdr .. ";" .. table.concat(parts, ";")) or hdr;
+        lane.eventHandles = {};
+        F.sendClipBridgeCmd(payload);
+        return;
+    end
+
+    for _, ev in ipairs(lane.eventHandles) do
+        F.seqDeleteEvent(lane.useClip, ev);
+    end
+    lane.eventHandles = {};
+
     local useClip = F.useSelectedClipEvents();
     lane.useClip = useClip;
-    local stepPulses = C.SEQ_DIV_PULSES[d.divIdx];
-    local totalSteps, loopLen = F.getSeqEmitSteps(lane.steps, lane.length, d.divIdx);
-    local midiNote = F.clamp(36 + lane.padIdx, 0, 127);
-    local noteLen = math.max(40, math.floor(stepPulses * 0.85));
 
     for t = 0, totalSteps - 1 do
         local st = lane.steps[(t % loopLen) + 1];
         if st.active then
             local tc = math.max(0, t * stepPulses + st.nudge);
+            local noteLen = isDrum
+                and math.max(40, math.floor(stepPulses * 0.85))
+                or math.max(30, math.floor(stepPulses * st.gate / 100));
             local ev = F.seqCreateNote(useClip, midiNote, tc, st.vel, noteLen, st.prob);
             if ev ~= nil then
-                if st.ratchet > 1 then
+                if isDrum and st.ratchet > 1 then
                     ev = F.seqSetRatchet(useClip, ev, st.ratchet);
                 end
                 lane.eventHandles[#lane.eventHandles + 1] = ev;
@@ -2335,20 +2871,51 @@ end
 
 function F.syncPolyEvents(pat)
     local p = pat.poly;
-    for _, ev in ipairs(p.eventHandles) do
-        F.seqDeleteEvent(p.useClip, ev);
-    end
-    p.eventHandles = {};
 
     if not F.isSeqSupportedTrack() then
         F.showNotify("UNSUPPORTED TRK");
         return;
     end
 
-    local useClip = F.useSelectedClipEvents();
-    p.useClip = useClip;
     local stepPulses = C.SEQ_DIV_PULSES[p.divIdx];
     local totalSteps, loopLen = F.getSeqEmitSteps(p.steps, p.length, p.divIdx);
+
+    if F.isClipBridgeReady() then
+        local parts = {};
+        for t = 0, totalSteps - 1 do
+            local st = p.steps[(t % loopLen) + 1];
+            if st.active then
+                local notes = F.computePolyStepNotes(p, st);
+                local noteLen = math.max(30, math.floor(stepPulses * st.gate / 100));
+                local vel7 = F.clamp(math.floor(st.vel * 127 + 0.5), 1, 127);
+                local prob = F.clamp(math.floor(st.prob + 0.5), 0, 100);
+                for k, midiNote in ipairs(notes) do
+                    if #parts >= 512 then
+                        break;
+                    end
+                    local tc = math.max(0, t * stepPulses + (k - 1) * st.strum);
+                    parts[#parts + 1] = string.format("%d,%d,%d,%d,%d", midiNote, tc, vel7, noteLen, prob);
+                end
+            end
+        end
+        local endTick = math.max(S.cbClipLen or 0, totalSteps * stepPulses);
+        S.cbLastCmdId = S.cbLastCmdId + 1;
+        S.cbLastCmdTime = akaiFire.timer.Now();
+        local hdr = string.format("REPLACE,%d,%d,%d,-1,0,%d,%d,%d",
+            S.cbLastCmdId, S.cbCol, S.cbRow, endTick, S.cbEpoch or 0, #parts);
+        local payload = (#parts > 0) and (hdr .. ";" .. table.concat(parts, ";")) or hdr;
+        p.eventHandles = {};
+        F.sendClipBridgeCmd(payload);
+        return;
+    end
+
+    for _, ev in ipairs(p.eventHandles) do
+        F.seqDeleteEvent(p.useClip, ev);
+    end
+    p.eventHandles = {};
+
+    local useClip = F.useSelectedClipEvents();
+    p.useClip = useClip;
 
     for t = 0, totalSteps - 1 do
         local st = p.steps[(t % loopLen) + 1];
@@ -2396,34 +2963,31 @@ function F.mutatePolyPattern(pat)
     F.showNotify(string.format("BAR %d MUTATED", p.stepPage + 1));
 end
 
-function F.rotateDrumLane(pat, laneIdx, dir)
-    local d = pat.drum;
-    local lane = d.lanes[laneIdx];
-    local startIdx = (lane.length > 0) and 1 or (d.stepPage * C.PAD_COLS + 1);
-    local len = (lane.length > 0) and lane.length or C.PAD_COLS;
+function F.rotateStepSlice(stepsTbl, startIdx, len, dir)
     local copy = {};
     for i = 1, len do
         local src = ((i - 1 - dir) % len) + 1;
-        copy[i] = lane.steps[startIdx + src - 1];
+        copy[i] = stepsTbl[startIdx + src - 1];
     end
     for i = 1, len do
-        lane.steps[startIdx + i - 1] = copy[i];
+        stepsTbl[startIdx + i - 1] = copy[i];
     end
-    F.syncDrumLaneEvents(pat, laneIdx);
+end
+
+function F.rotateGridLane(pat, laneIdx, dir)
+    local grid = F.getActiveGridState(pat);
+    local lane = F.getGridLane(grid, laneIdx);
+    local startIdx = (lane.length > 0) and 1 or (grid.stepPage * C.PAD_COLS + 1);
+    local len = (lane.length > 0) and lane.length or C.PAD_COLS;
+    F.rotateStepSlice(lane.steps, startIdx, len, dir);
+    F.syncGridLaneEvents(pat, laneIdx);
 end
 
 function F.rotatePolyPattern(pat, dir)
     local p = pat.poly;
     local startIdx = (p.length > 0) and 1 or (p.stepPage * C.PAD_COLS + 1);
     local len = (p.length > 0) and p.length or C.PAD_COLS;
-    local copy = {};
-    for i = 1, len do
-        local src = ((i - 1 - dir) % len) + 1;
-        copy[i] = p.steps[startIdx + src - 1];
-    end
-    for i = 1, len do
-        p.steps[startIdx + i - 1] = copy[i];
-    end
+    F.rotateStepSlice(p.steps, startIdx, len, dir);
     F.syncPolyEvents(pat);
 end
 
@@ -2432,14 +2996,18 @@ function F.readSeqStepKnobDisplay(knobIdx)
         return "", "";
     end
     local pat = F.getSeqPattern();
-    if S.seqHeldStep.kind == "drum" then
-        local st = pat.drum.lanes[S.seqHeldStep.laneIdx].steps[S.seqHeldStep.stepIdx];
+    if S.seqHeldStep.kind == "grid" then
+        local grid, isDrum = F.getActiveGridState(pat);
+        local st = F.getGridLane(grid, S.seqHeldStep.laneIdx).steps[S.seqHeldStep.stepIdx];
         if knobIdx == 0 then
             return "STEP VEL", string.format("%d%%", math.floor(st.vel * 100 + 0.5));
         elseif knobIdx == 1 then
             return "PROB", string.format("%d%%", st.prob);
         elseif knobIdx == 2 then
-            return "RATCHET", string.format("x%d", st.ratchet);
+            if isDrum then
+                return "RATCHET", string.format("x%d", st.ratchet);
+            end
+            return "GATE", string.format("%d%%", st.gate);
         end
         return "NUDGE", string.format("%+d ticks", st.nudge);
     else
@@ -2470,9 +3038,10 @@ function F.handleSeqStepKnob(knobIdx, rawValue)
     S.seqHeldStep.modified = true;
     S.lastTouchedKnob = knobIdx + 1;
 
-    if S.seqHeldStep.kind == "drum" then
+    if S.seqHeldStep.kind == "grid" then
+        local grid, isDrum = F.getActiveGridState(pat);
         local laneIdx = S.seqHeldStep.laneIdx;
-        local st = pat.drum.lanes[laneIdx].steps[S.seqHeldStep.stepIdx];
+        local st = F.getGridLane(grid, laneIdx).steps[S.seqHeldStep.stepIdx];
         st.active = true;
         if knobIdx == 0 then
             local inc = S.shiftHeld and 0.01 or 0.05;
@@ -2481,12 +3050,17 @@ function F.handleSeqStepKnob(knobIdx, rawValue)
             local inc = S.shiftHeld and 1 or 5;
             st.prob = F.clamp(st.prob + delta * inc, 10, 100);
         elseif knobIdx == 2 then
-            st.ratchet = F.clamp(st.ratchet + delta, 1, 8);
+            if isDrum then
+                st.ratchet = F.clamp(st.ratchet + delta, 1, 8);
+            else
+                local inc = S.shiftHeld and 5 or 15;
+                st.gate = F.clamp(st.gate + delta * inc, 25, 400);
+            end
         else
             local inc = S.shiftHeld and 2 or 10;
             st.nudge = F.clamp(st.nudge + delta * inc, -60, 60);
         end
-        F.syncDrumLaneEvents(pat, laneIdx);
+        F.syncGridLaneEvents(pat, laneIdx);
     else
         local st = pat.poly.steps[S.seqHeldStep.stepIdx];
         st.active = true;
@@ -2515,49 +3089,53 @@ function F.refreshSeqPads()
     local playing = mpc.sequencer.Playing.value;
     local playheadPulse = playing and mpc.sequencer.PlayheadPosition() or nil;
 
-    if F.isDrumTrack() then
-        local d = pat.drum;
-        local stepPulses = C.SEQ_DIV_PULSES[d.divIdx];
+    if not F.isChordSeqActive() then
+        local grid, isDrum = F.getActiveGridState(pat);
+        local stepPulses = C.SEQ_DIV_PULSES[grid.divIdx];
         local rawStep = playheadPulse and (playheadPulse // stepPulses) or nil;
-        local pageOffset = d.stepPage * C.PAD_COLS;
+        local pageOffset = grid.stepPage * C.PAD_COLS;
+        local defaultLoopLen = F.clamp(F.getSeqLoopPulses() // stepPulses, C.PAD_COLS, C.SEQ_MAX_STEPS);
         for row = 0, C.PAD_ROWS - 1 do
-            local laneIdx = d.lanePage * C.PAD_ROWS + row + 1;
-            local lane = d.lanes[laneIdx];
-            local fb = C.SEQ_LANE_COLORS[row + 1];
-            local lr, lg, lb = F.argbToRgb7(mpc.controlSurface.pads.virtual[lane.padIdx].Colour.value, fb[1], fb[2], fb[3]);
-            if lr == 0 and lg == 0 and lb == 0 then
-                lr, lg, lb = fb[1], fb[2], fb[3];
+            local laneIdx = F.gridRowToLaneIdx(grid, row);
+            local lane = grid.lanes[laneIdx];
+            local lr, lg, lb = F.getGridLaneRgb(isDrum, laneIdx);
+            local loopLen = defaultLoopLen;
+            if lane ~= nil then
+                local _, emitLen = F.getSeqEmitSteps(lane.steps, lane.length, grid.divIdx);
+                loopLen = emitLen;
             end
-            local _, loopLen = F.getSeqEmitSteps(lane.steps, lane.length, d.divIdx);
             local phStep = rawStep and ((rawStep % loopLen) + 1) or -1;
             for col = 0, C.PAD_COLS - 1 do
                 local idx = row * C.PAD_COLS + col;
                 local stepIdx = pageOffset + col + 1;
-                if lane.length > 0 and stepIdx > lane.length then
+                if lane ~= nil and lane.length > 0 and stepIdx > lane.length then
                     F.setDesiredPadRGB(idx, 0, 0, 0);
-                elseif S.seqHeldStep ~= nil and S.seqHeldStep.kind == "drum"
+                elseif S.seqHeldStep ~= nil and S.seqHeldStep.kind == "grid"
                     and S.seqHeldStep.laneIdx == laneIdx and S.seqHeldStep.stepIdx == stepIdx then
                     F.setDesiredPadRGB(idx, 127, 127, 127);
                 else
-                    local st = lane.steps[stepIdx];
+                    local st = (lane ~= nil) and lane.steps[stepIdx] or nil;
                     if stepIdx == phStep then
-                        if st.active then
+                        if st ~= nil and st.active then
                             F.setDesiredPadRGB(idx, 127, 127, 127);
                         else
                             F.setDesiredPadRGB(idx, 0, 64, 96);
                         end
-                    elseif st.active then
+                    elseif st ~= nil and st.active then
                         local bright = 0.35 + st.vel * 0.65;
                         local r, g, b = F.scaleRgb(lr, lg, lb, bright);
-                        if st.ratchet > 1 then
+                        if isDrum and st.ratchet > 1 then
                             r = F.clamp(r + 36, 0, 127);
                             b = F.clamp(b + 36, 0, 127);
+                        elseif (not isDrum) and st.gate > 100 then
+                            r = F.clamp(r + 48, 0, 127);
+                            g = F.clamp(g + 24, 0, 127);
                         elseif st.prob < 100 then
                             g = F.clamp(g + 24, 0, 127);
                         end
                         F.setDesiredPadRGB(idx, r, g, b);
                     elseif (col % 4) == 0 then
-                        local r, g, b = F.scaleRgb(lr, lg, lb, (laneIdx == d.activeLane) and 0.14 or 0.08);
+                        local r, g, b = F.scaleRgb(lr, lg, lb, (laneIdx == grid.activeLane) and 0.14 or 0.08);
                         F.setDesiredPadRGB(idx, r, g, b);
                     else
                         F.setDesiredPadRGB(idx, 0, 0, 0);
@@ -2648,25 +3226,7 @@ function F.refreshSeqPads()
     F.setDesiredPadRGB(r2 + 15, 110, 0, 72);
 
     -- Row 3: 16-level velocity bar
-    local selCol = F.clamp(selVelLevel, 1, 16) - 1;
-    for col = 0, C.PAD_COLS - 1 do
-        local idx = C.PAD_COLS * 3 + col;
-        if col == selCol then
-            F.setDesiredPadRGB(idx, 127, 127, 127);
-        elseif col < selCol then
-            if col <= 4 then
-                F.setDesiredPadRGB(idx, 0, 48, 110);
-            elseif col <= 8 then
-                F.setDesiredPadRGB(idx, 16, 96, 20);
-            elseif col <= 11 then
-                F.setDesiredPadRGB(idx, 110, 76, 0);
-            else
-                F.setDesiredPadRGB(idx, 127, 24, 0);
-            end
-        else
-            F.setDesiredPadRGB(idx, 4, 4, 6);
-        end
-    end
+    F.renderVelocityBarRow(3, selVelLevel);
 end
 
 function F.snapshotMpcPads()
@@ -2688,17 +3248,18 @@ function F.pollMpcPadsForStepCapture()
         if isDown and not S.seqPrevMpcPadDown[p] then
             local okV, rawVel = pcall(mpc.controlSurface.pads.Velocity, p);
             local vel = (okV and type(rawVel) == "number" and rawVel > 0.05) and F.clamp(rawVel, 0.1, 1.0) or 0.85;
-            if S.seqHeldStep.kind == "drum" then
+            if S.seqHeldStep.kind == "grid" then
+                local grid, isDrum = F.getActiveGridState(pat);
                 local laneIdx = S.seqHeldStep.laneIdx;
-                local lane = pat.drum.lanes[laneIdx];
+                local lane = F.getGridLane(grid, laneIdx);
                 local st = lane.steps[S.seqHeldStep.stepIdx];
-                local vp = F.clamp(curBank * 16 + (p - 1), 0, 127);
-                lane.padIdx = vp;
+                -- Keep lanes locked to screen order; capture live MPC pad velocity on this step
                 st.active = true;
                 st.vel = vel;
                 S.seqHeldStep.modified = true;
-                F.syncDrumLaneEvents(pat, laneIdx);
-                F.showNotify(string.format("L%d %s V%d%%", laneIdx, F.getLanePadLabel(vp), math.floor(vel * 100 + 0.5)));
+                F.syncGridLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("%s S%02d V%d%%",
+                    F.getGridLaneLabel(isDrum, laneIdx), S.seqHeldStep.stepIdx, math.floor(vel * 100 + 0.5)));
             else
                 local stepIdx = S.seqHeldStep.stepIdx;
                 local st = pat.poly.steps[stepIdx];
@@ -2734,37 +3295,43 @@ end
 
 function F.handleSeqPadPress(col, row)
     local pat = F.getSeqPattern();
-    if F.isDrumTrack() then
-        local d = pat.drum;
-        local laneIdx = d.lanePage * C.PAD_ROWS + row + 1;
-        local stepIdx = d.stepPage * C.PAD_COLS + col + 1;
-        local lane = d.lanes[laneIdx];
-        d.activeLane = laneIdx;
+    if not F.isChordSeqActive() then
+        local grid, isDrum = F.getActiveGridState(pat);
+        local laneIdx = F.gridRowToLaneIdx(grid, row);
+        local stepIdx = grid.stepPage * C.PAD_COLS + col + 1;
+        local lane = F.getGridLane(grid, laneIdx);
+        local laneLabel = F.getGridLaneLabel(isDrum, laneIdx);
+        grid.activeLane = laneIdx;
         if S.shiftHeld then
             if lane.length == stepIdx then
                 lane.length = 0;
-                F.showNotify(string.format("L%d LEN AUTO", laneIdx));
+                F.showNotify(laneLabel .. " LEN AUTO");
             else
                 lane.length = stepIdx;
-                F.showNotify(string.format("L%d LEN %d", laneIdx, lane.length));
+                F.showNotify(string.format("%s LEN %d", laneLabel, lane.length));
             end
-            F.syncDrumLaneEvents(pat, laneIdx);
+            F.syncGridLaneEvents(pat, laneIdx);
         elseif S.altHeld then
             local st = lane.steps[stepIdx];
             st.active = true;
-            st.vel = (st.vel >= 0.90) and 0.55 or 1.0;
-            F.syncDrumLaneEvents(pat, laneIdx);
-            F.showNotify(string.format("L%d S%02d V%d%%", laneIdx, stepIdx, math.floor(st.vel * 100 + 0.5)));
+            if isDrum then
+                st.vel = (st.vel >= 0.90) and 0.55 or 1.0;
+                F.showNotify(string.format("%s S%02d V%d%%", laneLabel, stepIdx, math.floor(st.vel * 100 + 0.5)));
+            else
+                st.gate = (st.gate > 100) and 90 or 115;
+                F.showNotify(laneLabel .. (st.gate > 100 and " SLIDE ON" or " SLIDE OFF"));
+            end
+            F.syncGridLaneEvents(pat, laneIdx);
         else
             F.commitHeldSeqStep();
             local st = lane.steps[stepIdx];
             local wasActive = st.active;
             if not wasActive then
                 st.active = true;
-                F.syncDrumLaneEvents(pat, laneIdx);
+                F.syncGridLaneEvents(pat, laneIdx);
             end
             S.seqHeldStep = {
-                kind = "drum",
+                kind = "grid",
                 row = row,
                 col = col,
                 laneIdx = laneIdx,
@@ -2918,10 +3485,11 @@ function F.commitHeldSeqStep()
 
     if held.wasActive and not held.modified then
         local pat = F.getSeqPattern();
-        if held.kind == "drum" then
+        if held.kind == "grid" then
+            local grid = F.getActiveGridState(pat);
             local laneIdx = held.laneIdx;
-            pat.drum.lanes[laneIdx].steps[held.stepIdx].active = false;
-            F.syncDrumLaneEvents(pat, laneIdx);
+            F.getGridLane(grid, laneIdx).steps[held.stepIdx].active = false;
+            F.syncGridLaneEvents(pat, laneIdx);
         else
             pat.poly.steps[held.stepIdx].active = false;
             F.syncPolyEvents(pat);
@@ -2979,7 +3547,7 @@ function F.handleRowButton(rowIdx)
         end
     elseif S.padMode == C.MODE_TRACK then
         local originX = F.getActiveTrackOriginX();
-        local normalCount = mpc.tracks.normalTracks.Count.value;
+        local normalCount = F.getNormalTrackCount();
         if rowIdx == 0 then
             if not F.isPopupOpen() then
                 mpc.clipMatrix.StopAllClips();
@@ -3020,12 +3588,40 @@ function F.handleRowButton(rowIdx)
             else
                 F.showNotify("TC ERR");
             end
+        elseif S.altHeld then
+            if rowIdx == 0 then
+                F.tapControlButton(mpc.controlSurface.fKey5);
+                local lane = F.getCurrentDrumLane();
+                if lane ~= nil then
+                    S.nativeStepLane = lane;
+                    S.nativeStepBank = lane // 16;
+                end
+                F.showNotify("PAD -");
+                F.refreshStepPads();
+                F.refreshNavLEDs();
+            elseif rowIdx == 1 then
+                F.tapControlButton(mpc.controlSurface.fKey6);
+                local lane = F.getCurrentDrumLane();
+                if lane ~= nil then
+                    S.nativeStepLane = lane;
+                    S.nativeStepBank = lane // 16;
+                end
+                F.showNotify("PAD +");
+                F.refreshStepPads();
+                F.refreshNavLEDs();
+            elseif rowIdx == 2 then
+                mpc.commandManager.Undo();
+                F.showNotify("UNDO");
+            elseif rowIdx == 3 then
+                mpc.commandManager.Redo();
+                F.showNotify("REDO");
+            end
         elseif rowIdx == 0 then
-            mpc.commandManager.Undo();
-            F.showNotify("UNDO");
+            F.tapControlButton(mpc.controlSurface.fKey2);
+            F.showNotify("STEP BAR -");
         elseif rowIdx == 1 then
-            mpc.commandManager.Redo();
-            F.showNotify("REDO");
+            F.tapControlButton(mpc.controlSurface.fKey3);
+            F.showNotify("STEP BAR +");
         elseif rowIdx == 2 then
             local nextLoop = not mpc.sequencer.Loop.value;
             mpc.sequencer.Loop.value = nextLoop;
@@ -3039,32 +3635,33 @@ function F.handleRowButton(rowIdx)
         S.oledDirty = true;
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
-        if F.isDrumTrack() then
-            local d = pat.drum;
-            local laneIdx = d.lanePage * C.PAD_ROWS + rowIdx + 1;
-            local lane = d.lanes[laneIdx];
-            d.activeLane = laneIdx;
+        if not F.isChordSeqActive() then
+            local grid, isDrum = F.getActiveGridState(pat);
+            local laneIdx = F.gridRowToLaneIdx(grid, rowIdx);
+            local lane = F.getGridLane(grid, laneIdx);
+            local laneLabel = F.getGridLaneLabel(isDrum, laneIdx);
+            grid.activeLane = laneIdx;
             if S.shiftHeld then
                 for s = 1, C.SEQ_MAX_STEPS do
                     lane.steps[s].active = false;
                 end
                 lane.length = 0;
                 lane.euclidIdx = 0;
-                F.syncDrumLaneEvents(pat, laneIdx);
-                F.showNotify(string.format("L%d CLEARED", laneIdx));
+                F.syncGridLaneEvents(pat, laneIdx);
+                F.showNotify(laneLabel .. " CLEARED");
             elseif S.altHeld then
                 lane.euclidIdx = (lane.euclidIdx % #C.SEQ_EUCLID_HITS) + 1;
                 local hits = C.SEQ_EUCLID_HITS[lane.euclidIdx];
-                local startS = (lane.length > 0 and lane.length <= C.PAD_COLS) and 1 or (d.stepPage * C.PAD_COLS + 1);
+                local startS = (lane.length > 0 and lane.length <= C.PAD_COLS) and 1 or (grid.stepPage * C.PAD_COLS + 1);
                 local span = (lane.length > 0 and lane.length <= C.PAD_COLS) and lane.length or C.PAD_COLS;
                 local mask = F.buildEuclideanMask(span, hits);
                 for i = 1, span do
                     lane.steps[startS + i - 1].active = mask[i];
                 end
-                F.syncDrumLaneEvents(pat, laneIdx);
-                F.showNotify(string.format("L%d EUC %d/%d", laneIdx, hits, span));
+                F.syncGridLaneEvents(pat, laneIdx);
+                F.showNotify(string.format("%s EUC %d/%d", laneLabel, hits, span));
             else
-                F.showNotify(string.format("LANE %d (%s)", laneIdx, F.getLanePadLabel(lane.padIdx)));
+                F.showNotify("LANE " .. laneLabel);
             end
         else
             local p = pat.poly;
@@ -3159,6 +3756,24 @@ function F.toggleActiveMatrix()
 end
 
 function F.handleModeButton(note)
+    -- Toggle Chord/Scale-Degree Sequencer (PSEQ) <-> Piano-Roll Grid (MSEQ) on non-Drum tracks
+    if S.shiftHeld and S.altHeld and note == C.NOTE_STEP then
+        F.commitHeldSeqStep();
+        S.seqPolyChordMode = not S.seqPolyChordMode;
+        if S.padMode ~= C.MODE_SEQ then
+            F.setPadMode(C.MODE_SEQ);
+        else
+            F.applyKnobMappings();
+            F.refreshRowLEDs();
+            F.refreshNavLEDs();
+            F.refreshSeqPads();
+            F.showNotify(F.isDrumTrack() and "CHORD MODE (NON-DRUM)"
+                or (S.seqPolyChordMode and "GRID SEQ: CHORD" or "GRID SEQ: PIANO"));
+            S.oledDirty = true;
+        end
+        return;
+    end
+
     -- MPC X / Live III direct screen jumps
     if S.altHeld then
         if note == C.NOTE_PERFORM then
@@ -3328,8 +3943,16 @@ function F.handleNavButton(note)
     if S.altHeld then
         if note == C.NOTE_GRID_LEFT then
             mpc.tracks.currentTrack.Previous();
+            local newIdx = F.resolveCurrentNormalTrackIndex();
+            if newIdx >= 0 then
+                F.followSingleRecArm(newIdx);
+            end
         elseif note == C.NOTE_GRID_RIGHT then
             mpc.tracks.currentTrack.Next();
+            local newIdx = F.resolveCurrentNormalTrackIndex();
+            if newIdx >= 0 then
+                F.followSingleRecArm(newIdx);
+            end
         elseif note == C.NOTE_PAT_UP then
             F.handlePluginPresetStep(false);
         elseif note == C.NOTE_PAT_DOWN then
@@ -3341,30 +3964,44 @@ function F.handleNavButton(note)
 
     if S.padMode == C.MODE_STEP then
         if note == C.NOTE_PAT_UP then
-            S.nativeStepBank = F.clamp(S.nativeStepBank + 1, 0, 7);
-            F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
+            if S.shiftHeld then
+                F.tapControlButton(mpc.controlSurface.fKey6);
+                local lane = F.getCurrentDrumLane();
+                if lane ~= nil then
+                    S.nativeStepLane = lane;
+                    S.nativeStepBank = lane // 16;
+                end
+                F.showNotify("PAD +");
+            else
+                S.nativeStepBank = F.clamp(S.nativeStepBank + 1, 0, 7);
+                F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
+            end
         elseif note == C.NOTE_PAT_DOWN then
-            S.nativeStepBank = F.clamp(S.nativeStepBank - 1, 0, 7);
-            F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
+            if S.shiftHeld then
+                F.tapControlButton(mpc.controlSurface.fKey5);
+                local lane = F.getCurrentDrumLane();
+                if lane ~= nil then
+                    S.nativeStepLane = lane;
+                    S.nativeStepBank = lane // 16;
+                end
+                F.showNotify("PAD -");
+            else
+                S.nativeStepBank = F.clamp(S.nativeStepBank - 1, 0, 7);
+                F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
+            end
         elseif note == C.NOTE_GRID_LEFT then
             if S.shiftHeld then
-                F.getActiveAperture().BankLeft(1);
+                F.tapControlButton(mpc.controlSurface.fKey2);
+                F.showNotify("STEP BAR -");
             else
-                local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
-                local nextBank = F.clamp(cur - 1, 0, 7);
-                mpc.controlSurface.pads.CurrentBank.value = nextBank;
-                local firstStep = nextBank * C.PAD_COLS + 1;
-                F.showNotify(string.format("STEPS %d-%d (%s)", firstStep, firstStep + C.PAD_COLS - 1, C.BANK_NAMES[nextBank + 1]));
+                F.stepNativeBank(-1);
             end
         elseif note == C.NOTE_GRID_RIGHT then
             if S.shiftHeld then
-                F.getActiveAperture().BankRight(1);
+                F.tapControlButton(mpc.controlSurface.fKey3);
+                F.showNotify("STEP BAR +");
             else
-                local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
-                local nextBank = F.clamp(cur + 1, 0, 7);
-                mpc.controlSurface.pads.CurrentBank.value = nextBank;
-                local firstStep = nextBank * C.PAD_COLS + 1;
-                F.showNotify(string.format("STEPS %d-%d (%s)", firstStep, firstStep + C.PAD_COLS - 1, C.BANK_NAMES[nextBank + 1]));
+                F.stepNativeBank(1);
             end
         end
         F.refreshNavLEDs();
@@ -3377,12 +4014,11 @@ function F.handleNavButton(note)
         local pat = F.getSeqPattern();
         if note == C.NOTE_GRID_LEFT or note == C.NOTE_GRID_RIGHT then
             local stepDir = (note == C.NOTE_GRID_RIGHT) and 1 or -1;
-            if F.isDrumTrack() then
-                local d = pat.drum;
+            if not F.isChordSeqActive() then
+                local grid = F.getActiveGridState(pat);
                 if S.shiftHeld then
-                    d.divIdx = F.clamp(d.divIdx + stepDir, 1, #C.SEQ_DIV_NAMES);
-                    for l = 1, C.SEQ_DRUM_LANES do
-                        local ln = d.lanes[l];
+                    grid.divIdx = F.clamp(grid.divIdx + stepDir, 1, #C.SEQ_DIV_NAMES);
+                    for l, ln in pairs(grid.lanes) do
                         local hasActive = (#ln.eventHandles > 0);
                         if not hasActive then
                             for s = 1, C.SEQ_MAX_STEPS do
@@ -3393,14 +4029,14 @@ function F.handleNavButton(note)
                             end
                         end
                         if hasActive then
-                            F.syncDrumLaneEvents(pat, l);
+                            F.syncGridLaneEvents(pat, l);
                         end
                     end
-                    F.showNotify("SEQ DIV " .. C.SEQ_DIV_NAMES[d.divIdx]);
+                    F.showNotify("SEQ DIV " .. C.SEQ_DIV_NAMES[grid.divIdx]);
                 else
-                    d.stepPage = F.clamp(d.stepPage + stepDir, 0, C.SEQ_MAX_PAGES - 1);
+                    grid.stepPage = F.clamp(grid.stepPage + stepDir, 0, C.SEQ_MAX_PAGES - 1);
                     F.showNotify(string.format("BAR %d (S%d-%d)",
-                        d.stepPage + 1, d.stepPage * C.PAD_COLS + 1, d.stepPage * C.PAD_COLS + C.PAD_COLS));
+                        grid.stepPage + 1, grid.stepPage * C.PAD_COLS + 1, grid.stepPage * C.PAD_COLS + C.PAD_COLS));
                 end
             else
                 local p = pat.poly;
@@ -3415,22 +4051,15 @@ function F.handleNavButton(note)
                 end
             end
         elseif note == C.NOTE_PAT_UP or note == C.NOTE_PAT_DOWN then
-            if F.isDrumTrack() then
-                local d = pat.drum;
+            if not F.isChordSeqActive() then
+                local grid, isDrum = F.getActiveGridState(pat);
                 if S.shiftHeld then
                     local dir = (note == C.NOTE_PAT_UP) and 1 or -1;
-                    F.rotateDrumLane(pat, d.activeLane, dir);
-                    F.showNotify(string.format("L%d ROT %+d", d.activeLane, dir));
+                    F.rotateGridLane(pat, grid.activeLane, dir);
+                    F.showNotify(string.format("%s ROT %+d", F.getGridLaneLabel(isDrum, grid.activeLane), dir));
                 else
                     local dir = (note == C.NOTE_PAT_UP) and 1 or -1;
-                    d.lanePage = F.clamp(d.lanePage + dir, 0, C.SEQ_LANE_PAGES - 1);
-                    local firstL = d.lanePage * C.PAD_ROWS + 1;
-                    local lastL = firstL + C.PAD_ROWS - 1;
-                    d.activeLane = firstL;
-                    F.showNotify(string.format("P%d L%d-%d %s-%s",
-                        d.lanePage + 1, firstL, lastL,
-                        F.getLanePadLabel(d.lanes[firstL].padIdx),
-                        F.getLanePadLabel(d.lanes[lastL].padIdx)));
+                    F.setGridLanePage(grid, isDrum, grid.lanePage + dir);
                 end
             else
                 local p = pat.poly;
@@ -3613,7 +4242,7 @@ function F.handleStopRelease()
 end
 
 function F.handlePatternRelease()
-    if S.selectTurnedWhilePattern then
+    if S.patternComboUsed then
         return;
     end
     if S.shiftHeld and S.altHeld then
@@ -3642,7 +4271,7 @@ function F.handleSelectEncoder(rawValue)
     end
 
     if S.patternHeld then
-        S.selectTurnedWhilePattern = true;
+        S.patternComboUsed = true;
         local step = S.shiftHeld and 0.1 or 1.0;
         local bpm = F.clamp(mpc.sequencer.GetBPM() + delta * step, C.BPM_MIN, C.BPM_MAX);
         mpc.sequencer.SetBPM(bpm);
@@ -3676,37 +4305,32 @@ function F.handleSelectEncoder(rawValue)
                     mpc.tracks.currentTrack.Previous();
                 end
             end
+            local newIdx = F.resolveCurrentNormalTrackIndex();
+            if newIdx >= 0 then
+                F.followSingleRecArm(newIdx);
+            end
         end
     elseif S.padMode == C.MODE_STEP then
         if S.shiftHeld then
-            local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
-            local nextBank = F.clamp(cur + delta, 0, 7);
-            mpc.controlSurface.pads.CurrentBank.value = nextBank;
-            local firstStep = nextBank * C.PAD_COLS + 1;
-            F.showNotify(string.format("STEPS %d-%d (%s)", firstStep, firstStep + C.PAD_COLS - 1, C.BANK_NAMES[nextBank + 1]));
+            F.stepNativeBank(delta);
         else
-            local nextBank = F.clamp(S.nativeStepBank + delta, 0, 7);
-            if nextBank ~= S.nativeStepBank then
-                S.nativeStepBank = nextBank;
-                F.applyPadMappings();
-            end
+            S.nativeStepBank = F.clamp(S.nativeStepBank + delta, 0, 7);
             F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
         end
         F.refreshNavLEDs();
         F.refreshStepPads();
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
-        if F.isDrumTrack() then
-            local laneIdx = pat.drum.activeLane;
-            local lane = pat.drum.lanes[laneIdx];
+        if not F.isChordSeqActive() then
+            local grid, isDrum = F.getActiveGridState(pat);
             if S.shiftHeld then
+                local lane = F.getGridLane(grid, grid.activeLane);
                 lane.length = F.clamp(lane.length + delta, 0, C.SEQ_MAX_STEPS);
-                F.syncDrumLaneEvents(pat, laneIdx);
-                F.showNotify(string.format("L%d LEN %s", laneIdx, (lane.length > 0) and tostring(lane.length) or "AUTO"));
+                F.syncGridLaneEvents(pat, grid.activeLane);
+                F.showNotify(string.format("%s LEN %s",
+                    F.getGridLaneLabel(isDrum, grid.activeLane), (lane.length > 0) and tostring(lane.length) or "AUTO"));
             else
-                lane.padIdx = F.clamp(lane.padIdx + delta, 0, 127);
-                F.syncDrumLaneEvents(pat, laneIdx);
-                F.showNotify(string.format("L%d %s", laneIdx, F.getLanePadLabel(lane.padIdx)));
+                F.setGridLanePage(grid, isDrum, grid.lanePage + delta);
             end
         else
             local p = pat.poly;
@@ -3823,9 +4447,18 @@ function F.pollStateChanges()
             S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
         end
         if S.padMode == C.MODE_SEQ then
+            if S.cbLib ~= nil then
+                F.requestClipBridgeSync();
+            end
             F.refreshRowLEDs();
             F.refreshNavLEDs();
             F.refreshSeqPads();
+        elseif S.padMode == C.MODE_STEP and S.laneSelectStage == 0 then
+            local lane = F.getCurrentDrumLane();
+            if lane ~= nil then
+                S.nativeStepLane = lane;
+                S.nativeStepBank = lane // 16;
+            end
         elseif F.isNoteMode() then
             F.refreshRowLEDs();
         end
@@ -3860,7 +4493,7 @@ function F.pollStateChanges()
         S.oledDirty = true;
     end
 
-    if S.knobMode == C.KNOB_MODE_QLINK then
+    if S.knobMode == C.KNOB_MODE_QLINK and S.seqHeldStep == nil then
         local qIdx = S.qlinkBank * 4 + (S.lastTouchedKnob - 1);
         if qIdx < S.cachedNumQLinks then
             local ql = mpc.controlSurface.qlinks[qIdx];
@@ -3891,6 +4524,7 @@ function akaiFire.HandleMIDINoteOn(channel, note, velocity)
             akaiFire.mappings.controlSurface.qlinks.SetQLinkFineAdjust(true);
         end
         F.refreshTransportLEDs();
+        F.refreshNavLEDs();
         F.refreshRowLEDs();
         S.oledDirty = true;
         return;
@@ -3905,9 +4539,21 @@ function akaiFire.HandleMIDINoteOn(channel, note, velocity)
         return;
     elseif note == C.NOTE_PATTERN then
         S.patternHeld = true;
-        S.selectTurnedWhilePattern = false;
+        S.patternComboUsed = false;
         return;
     elseif note == C.NOTE_REC then
+        if S.patternHeld then
+            S.patternComboUsed = true;
+            S.clipQueuedWhileRec = true;
+            mpc.controlSurface.shift.Hold();
+            mpc.controlSurface.record.Press();
+            mpc.controlSurface.record.Release();
+            mpc.controlSurface.shift.Release();
+            F.showNotify("RETRO REC");
+            F.refreshTransportLEDs();
+            S.oledDirty = true;
+            return;
+        end
         S.recHeld = true;
         S.clipQueuedWhileRec = false;
         F.refreshTransportLEDs();
@@ -3973,6 +4619,7 @@ function akaiFire.HandleMIDINoteOff(channel, note, velocity)
             akaiFire.mappings.controlSurface.qlinks.SetQLinkFineAdjust(false);
         end
         F.refreshTransportLEDs();
+        F.refreshNavLEDs();
         F.refreshRowLEDs();
         S.oledDirty = true;
     elseif note == C.NOTE_ALT then
@@ -3986,7 +4633,7 @@ function akaiFire.HandleMIDINoteOff(channel, note, velocity)
     elseif note == C.NOTE_PATTERN then
         F.handlePatternRelease();
         S.patternHeld = false;
-        S.selectTurnedWhilePattern = false;
+        S.patternComboUsed = false;
     elseif note == C.NOTE_REC then
         if not S.clipQueuedWhileRec then
             F.handleRecRelease();
@@ -4044,6 +4691,7 @@ function akaiFire.HandleTimer()
     F.advanceLaneSelectMachine();
     F.pollMpcPadsForStepCapture();
     F.pollStateChanges();
+    F.pollClipBridge();
 
     if F.elapsedMs(S.lastBlinkTime) >= C.BLINK_PERIOD_MS then
         S.blinkState = not S.blinkState;
@@ -4105,8 +4753,11 @@ function akaiFire.OnLoad()
     -- Seed diff-poll cache (zero C++ :listen bindings for hot-reload stability)
     F.pollStateChanges();
 
+    -- Optional native Clip Bridge helper (silently ignored when clipbridge_lua.so is absent)
+    F.initClipBridge();
+
     -- Initial hardware sync (avoid ShowTUIFeedback while Preferences popup may own the UI)
-    S.notifyText = "FIRE READY V13";
+    S.notifyText = C.STARTUP_BANNER;
     S.notifyStartTime = now;
     S.oledDirty = true;
     F.refreshAllLEDs();
@@ -4122,6 +4773,16 @@ function akaiFire.OnUnload()
     end
 
     pcall(function() akaiFire.timer.Stop(); end);
+    if S.cbLib ~= nil and S.cbLib.stop ~= nil then
+        pcall(S.cbLib.stop);
+        S.cbLib = nil;
+    end
+    if S.laneSelectStage >= 10 and F.isStepPadSelActive() then
+        pcall(F.tapControlButton, mpc.controlSurface.fKey4);
+    end
+    pcall(F.restoreLaneSelectRec);
+    S.laneSelectStage = 0;
+    S.seqHeldStep = nil;
     pcall(F.clearKnobMappings);
     pcall(F.clearPadMappings);
 

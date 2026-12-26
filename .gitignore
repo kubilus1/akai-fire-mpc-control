@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 
+# Native build intermediates & host test binary
+native/clipbridge_lua_host.so
+native/*.o
+
 # Downloaded third-party inMusic MPC SDK files & local symlink
 tools/mpc-sdk/
 tools/check_controller_script.py
