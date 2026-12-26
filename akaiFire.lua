@@ -52,9 +52,7 @@ C.NOTE_SELECT_PRESS = 0x19;
 C.NOTE_BANK = 0x1A;
 C.CC_BANK_LEDS = 0x1B;
 C.BANK_LED_OFF = 0x10;
-C.BANK_LED_QLINK = { 0x11, 0x12, 0x14, 0x18 }; -- Channel, Mixer, User 1, User 2
-C.BANK_LED_TRACK_MIX = 0x13;                   -- Channel + Mixer
-C.BANK_LED_PAD_MIX = 0x1C;                     -- User 1 + User 2
+C.BANK_LED_MODES = { 0x11, 0x12, 0x14, 0x18 }; -- CHANNEL, MIXER, USER 1, USER 2
 
 -- Navigation buttons (Red LEDs: 0=off, 1=dim, 2=bright)
 C.NOTE_PAT_UP = 0x1F;
@@ -136,10 +134,12 @@ C.MODE_DRUM = "drum";              -- 64-Pad MPC Virtual Pads (DRUM)
 C.MODE_NOTE_4TH = "note_4th";      -- Isomorphic 4ths Grid (NOTE primary)
 C.MODE_NOTE_PIANO = "note_piano";  -- 2-Octave Stacked Piano Grid (NOTE toggle)
 
--- Knob Modes (BANK cycles Q-Links; ALT+BANK cycles knob modes)
-C.KNOB_MODE_QLINK = 0;             -- Q-Links 1-16 (4 banks of 4)
-C.KNOB_MODE_TRACK_MIX = 1;         -- Selected track Vol / Pan / Send 1-2 (ALT: 3-4)
-C.KNOB_MODE_PAD_MIX = 2;           -- Current instrument Vol / Pan + track Vol / Pan
+-- Knob Modes (BANK cycles 4 LEDs: CHANNEL / MIXER / USER 1 / USER 2; ALT+BANK cycles sub-pages)
+C.KNOB_MODE_SMART = 0;             -- CHANNEL: Context-Smart (ALT+BANK: Pad/Layer Mix lock)
+C.KNOB_MODE_MIXER = 1;             -- MIXER  : 4-Track Live Faders (ALT: Pan, ALT+BANK: T1-4..T13-16)
+C.KNOB_MODE_GROOVE = 2;            -- USER 1 : Groove TC / Arp Sculptor (ALT: flip, ALT+BANK: lock)
+C.KNOB_MODE_QLINK = 3;             -- USER 2 : Q-Links 1-16 (ALT+BANK: banks 1-4)
+C.KNOB_TC_DIVS = { "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 
 -- Note Mode Page Presets (SOLO 1 = highest, SOLO 4 = lowest)
 C.NOTE_4TH_PAGES = { 84, 48, 24, 0 };
@@ -186,7 +186,7 @@ C.SHARP_SEMITONES = { [1] = true, [3] = true, [6] = true, [8] = true, [10] = tru
 C.BANK_NAMES = { "A", "B", "C", "D", "E", "F", "G", "H" };
 
 -- Timing & Feature Flags
-C.STARTUP_BANNER = "FIRE READY V17";
+C.STARTUP_BANNER = "FIRE READY V18";
 C.ENABLE_APERTURE_OVERLAY = true;
 C.TIMER_INTERVAL_MS = 50;
 C.BLINK_PERIOD_MS = 250;
@@ -696,8 +696,11 @@ function F.resetState()
     S.lastNoteMode = C.MODE_NOTE_4TH;
     S.noteBaseOffset = 0;
     S.padMappingKind = "none";
-    S.knobMode = C.KNOB_MODE_QLINK;
+    S.knobMode = C.KNOB_MODE_SMART;
     S.qlinkBank = 0;
+    S.smartPadMixLock = false;
+    S.mixerBank = 0;
+    S.grooveSubMode = 0;
     S.drumBankGroup = 0;
     S.apertureFollowsTUI = false;
     S.apertureShown = false;
@@ -934,10 +937,30 @@ function F.getModeShortLabel()
 end
 
 function F.getKnobModeLabel()
-    if S.knobMode == C.KNOB_MODE_TRACK_MIX then
-        return S.altHeld and "MIX S3/4" or "TRK MIX";
-    elseif S.knobMode == C.KNOB_MODE_PAD_MIX then
-        return "PAD MIX";
+    if S.knobMode == C.KNOB_MODE_SMART then
+        if S.smartPadMixLock then
+            return "PAD MIX";
+        end
+        if S.padMode == C.MODE_CLIP or S.padMode == C.MODE_TRACK then
+            return S.altHeld and "MIX S3/4" or "SMART TRK";
+        elseif S.padMode == C.MODE_STEP then
+            return S.altHeld and "STEP ALT" or "STEP CTRL";
+        elseif S.padMode == C.MODE_SEQ then
+            if F.isChordSeqActive() then
+                return S.altHeld and "POLY ALT" or "POLY CTRL";
+            end
+            return S.altHeld and "GRID ALT" or "GEN LANE";
+        elseif S.padMode == C.MODE_DRUM then
+            return S.altHeld and "ARP CTRL" or "DRUM MIX";
+        end
+        return S.altHeld and "TRK MIX" or "ARP CTRL";
+    elseif S.knobMode == C.KNOB_MODE_MIXER then
+        local firstT = F.getActiveTrackOriginX() + S.mixerBank * 4 + 1;
+        return S.altHeld and string.format("PAN T%d-%d", firstT, firstT + 3)
+            or string.format("MIX T%d-%d", firstT, firstT + 3);
+    elseif S.knobMode == C.KNOB_MODE_GROOVE then
+        local showArp = (S.grooveSubMode == 1) ~= S.altHeld;
+        return showArp and "ARP CTRL" or "TC GROOVE";
     end
     local firstQ = S.qlinkBank * 4 + 1;
     return string.format("QL %d-%d", firstQ, firstQ + 3);
@@ -1081,7 +1104,380 @@ function F.flushOled()
     end
 end
 
--- Knob modes: Q-Links (0), Track Mix (1), Pad / Instrument Mix (2)
+-- Knob modes: Context-Smart (0), 4-Track Faders (1), Groove TC/Arp (2), Q-Links (3)
+
+function F.getTcDivIndex()
+    local ok, div = pcall(mpc.sequencer.quantiser.GetTimeDivision);
+    if ok and type(div) == "string" then
+        for i, name in ipairs(C.KNOB_TC_DIVS) do
+            if name == div then
+                return i;
+            end
+        end
+    end
+    return 3; -- "1/16"
+end
+
+function F.readTcDivDisplay()
+    local ok, div = pcall(mpc.sequencer.quantiser.GetTimeDivision);
+    return "TC DIV", (ok and div) or "1/16";
+end
+
+function F.stepTcDiv(delta)
+    local nextIdx = F.clamp(F.getTcDivIndex() + delta, 1, #C.KNOB_TC_DIVS);
+    pcall(mpc.sequencer.quantiser.SetTimeDivision, C.KNOB_TC_DIVS[nextIdx]);
+end
+
+function F.readTcGrooveDisplay(knobIdx)
+    if knobIdx == 0 then
+        return F.readTcDivDisplay();
+    elseif knobIdx == 1 then
+        local ok, sw = pcall(mpc.sequencer.quantiser.GetSwing);
+        local pct = ok and type(sw) == "number" and math.floor(50 + sw * 25 + 0.5) or 50;
+        return "TC SWING", string.format("%d%%", pct);
+    elseif knobIdx == 2 then
+        local ok, sh = pcall(mpc.sequencer.quantiser.GetShift);
+        return "TC SHIFT", string.format("%+dt", (ok and type(sh) == "number") and math.floor(sh) or 0);
+    end
+    local ok, st = pcall(mpc.sequencer.quantiser.GetStrength);
+    local pct = ok and type(st) == "number" and math.floor(st * 100 + 0.5) or 100;
+    return "TC STR", string.format("%d%%", pct);
+end
+
+function F.handleTcGrooveKnob(knobIdx, delta)
+    if knobIdx == 0 then
+        F.stepTcDiv(delta);
+    elseif knobIdx == 1 then
+        local ok, sw = pcall(mpc.sequencer.quantiser.GetSwing);
+        local cur = (ok and type(sw) == "number") and sw or 0.0;
+        local inc = (S.shiftHeld and 0.02 or 0.08) * delta;
+        pcall(mpc.sequencer.quantiser.SetSwing, F.clamp(cur + inc, 0.0, 1.0));
+    elseif knobIdx == 2 then
+        local ok, sh = pcall(mpc.sequencer.quantiser.GetShift);
+        local cur = (ok and type(sh) == "number") and math.floor(sh) or 0;
+        local inc = (S.shiftHeld and 2 or 10) * delta;
+        pcall(mpc.sequencer.quantiser.SetShift, F.clamp(cur + inc, -120, 120));
+    else
+        local ok, st = pcall(mpc.sequencer.quantiser.GetStrength);
+        local cur = (ok and type(st) == "number") and st or 1.0;
+        local inc = (S.shiftHeld and 0.02 or 0.05) * delta;
+        pcall(mpc.sequencer.quantiser.SetStrength, F.clamp(cur + inc, 0.0, 1.0));
+    end
+end
+
+function F.readArpDisplay(knobIdx)
+    local arp = mpc.sequencer.arpeggiator;
+    if knobIdx == 0 then
+        local ok, v = pcall(arp.GetVariation);
+        return "ARP VAR", tostring((ok and type(v) == "number") and math.floor(v) or 0);
+    elseif knobIdx == 1 then
+        local ok, o = pcall(arp.GetOctaves);
+        return "ARP OCT", tostring((ok and type(o) == "number") and math.floor(o) or 1);
+    elseif knobIdx == 2 then
+        local ok, l = pcall(arp.GetNoteLength);
+        local pct = ok and type(l) == "number" and math.floor(l * 100 + 0.5) or 50;
+        return "ARP LEN", string.format("%d%%", pct);
+    end
+    local ok, sw = pcall(arp.GetSwing);
+    local pct = ok and type(sw) == "number" and math.floor(50 + (sw - 0.5) * 50 + 0.5) or 50;
+    return "ARP SWG", string.format("%d%%", pct);
+end
+
+function F.handleArpKnob(knobIdx, delta)
+    local arp = mpc.sequencer.arpeggiator;
+    if knobIdx == 0 then
+        local ok, v = pcall(arp.GetVariation);
+        local cur = (ok and type(v) == "number") and math.floor(v) or 0;
+        pcall(arp.SetVariation, F.clamp(cur + delta, 0, 8));
+    elseif knobIdx == 1 then
+        local ok, o = pcall(arp.GetOctaves);
+        local cur = (ok and type(o) == "number") and math.floor(o) or 1;
+        pcall(arp.SetOctaves, F.clamp(cur + delta, 1, 4));
+    elseif knobIdx == 2 then
+        local ok, l = pcall(arp.GetNoteLength);
+        local cur = (ok and type(l) == "number") and l or 0.5;
+        local inc = (S.shiftHeld and 0.02 or 0.05) * delta;
+        pcall(arp.SetNoteLength, F.clamp(cur + inc, 0.05, 1.0));
+    else
+        local ok, sw = pcall(arp.GetSwing);
+        local cur = (ok and type(sw) == "number") and sw or 0.5;
+        local inc = (S.shiftHeld and 0.01 or 0.04) * delta;
+        pcall(arp.SetSwing, F.clamp(cur + inc, 0.5, 1.0));
+    end
+end
+
+function F.readMultiTrackDisplay(knobIdx)
+    local tIdx = F.getActiveTrackOriginX() + S.mixerBank * 4 + knobIdx;
+    local lbl = string.format("T%d %s", tIdx + 1, S.altHeld and "PAN" or "VOL");
+    if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
+        return lbl, "--";
+    end
+    local tr = mpc.tracks.normalTracks[tIdx];
+    if S.altHeld then
+        return lbl, F.formatPan(tr.Pan.value);
+    end
+    return lbl, F.formatDb(tr.VolumeDB.value);
+end
+
+function F.handleMultiTrackKnob(knobIdx, step)
+    local tIdx = F.getActiveTrackOriginX() + S.mixerBank * 4 + knobIdx;
+    if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
+        F.showNotify("NO TRACK " .. tostring(tIdx + 1));
+        return;
+    end
+    local tr = mpc.tracks.normalTracks[tIdx];
+    if S.altHeld then
+        tr.Pan.value = F.clamp(tr.Pan.value + step, 0.0, 1.0);
+    else
+        tr.Volume.value = F.clamp(tr.Volume.value + step, 0.0, 1.0);
+    end
+end
+
+function F.countActiveStepsInSpan(stepsTbl, startS, span)
+    local hits = 0;
+    for i = 1, span do
+        local st = stepsTbl[startS + i - 1];
+        if st ~= nil and st.active then
+            hits = hits + 1;
+        end
+    end
+    return hits;
+end
+
+function F.readSeqIdleKnobDisplay(knobIdx)
+    local pat = F.getSeqPattern();
+    if F.isChordSeqActive() then
+        local p = pat.poly;
+        if S.altHeld then
+            if knobIdx == 0 then
+                return "ROOT", C.NOTE_NAMES[p.rootPc + 1];
+            elseif knobIdx == 1 then
+                return "OCTAVE", tostring(p.octave);
+            elseif knobIdx == 2 then
+                return "PROB", string.format("%d%%", p.brushProb);
+            end
+            return "TRK VOL", F.formatDb(mpc.tracks.currentTrack.VolumeDB.value);
+        end
+        if knobIdx == 0 then
+            return "SCALE", C.SEQ_SCALES[p.scaleIdx].name;
+        elseif knobIdx == 1 then
+            return "CHORD", C.SEQ_CHORD_NAMES[p.brushChord];
+        elseif knobIdx == 2 then
+            return "GATE", string.format("%d%%", p.brushGate);
+        end
+        return "STRUM", string.format("%dt", p.brushStrum);
+    end
+
+    local grid, isDrum = F.getActiveGridState(pat);
+    if S.altHeld then
+        if knobIdx == 0 then
+            return F.readTcGrooveDisplay(1);
+        elseif knobIdx == 1 then
+            return F.readTcGrooveDisplay(2);
+        elseif knobIdx == 2 then
+            return F.readTrackMixDisplay(1);
+        end
+        return F.readTrackMixDisplay(2);
+    end
+
+    local lane = F.getGridLane(grid, grid.activeLane);
+    local startS = (lane.length > 0 and lane.length <= C.PAD_COLS) and 1 or (grid.stepPage * C.PAD_COLS + 1);
+    local span = (lane.length > 0 and lane.length <= C.PAD_COLS) and lane.length or C.PAD_COLS;
+    if knobIdx == 0 then
+        local hits = F.countActiveStepsInSpan(lane.steps, startS, span);
+        return "EUC HITS", string.format("%d/%d", hits, span);
+    elseif knobIdx == 1 then
+        return "LANE LEN", (lane.length > 0) and tostring(lane.length) or "AUTO";
+    elseif knobIdx == 2 then
+        return "ROTATE", F.getGridLaneLabel(isDrum, grid.activeLane);
+    end
+    if isDrum then
+        return F.readPadMixDisplay(0);
+    end
+    return "TRK VOL", F.formatDb(mpc.tracks.currentTrack.VolumeDB.value);
+end
+
+function F.handleSeqIdleKnob(knobIdx, delta, step)
+    local pat = F.getSeqPattern();
+    if F.isChordSeqActive() then
+        local p = pat.poly;
+        if S.altHeld then
+            if knobIdx == 0 then
+                p.rootPc = (p.rootPc + delta) % 12;
+                F.syncPolyEvents(pat);
+            elseif knobIdx == 1 then
+                p.octave = F.clamp(p.octave + delta, 1, 6);
+            elseif knobIdx == 2 then
+                local inc = (S.shiftHeld and 1 or 5) * delta;
+                p.brushProb = F.clamp(p.brushProb + inc, 10, 100);
+            else
+                local v = mpc.tracks.currentTrack.Volume.value;
+                mpc.tracks.currentTrack.Volume.value = F.clamp(v + step, 0.0, 1.0);
+            end
+        elseif knobIdx == 0 then
+            p.scaleIdx = ((p.scaleIdx - 1 + delta) % #C.SEQ_SCALES) + 1;
+            F.syncPolyEvents(pat);
+        elseif knobIdx == 1 then
+            p.brushChord = F.clamp(p.brushChord + delta, 1, #C.SEQ_CHORD_NAMES);
+        elseif knobIdx == 2 then
+            local inc = (S.shiftHeld and 5 or 15) * delta;
+            p.brushGate = F.clamp(p.brushGate + inc, 25, 400);
+        else
+            local inc = (S.shiftHeld and 1 or 5) * delta;
+            p.brushStrum = F.clamp(p.brushStrum + inc, 0, 60);
+        end
+        F.refreshSeqPads();
+        return;
+    end
+
+    local grid, isDrum = F.getActiveGridState(pat);
+    if S.altHeld then
+        if knobIdx == 0 then
+            F.handleTcGrooveKnob(1, delta);
+        elseif knobIdx == 1 then
+            F.handleTcGrooveKnob(2, delta);
+        elseif knobIdx == 2 then
+            F.handleTrackMixKnob(1, step);
+        else
+            F.handleTrackMixKnob(2, step);
+        end
+        return;
+    end
+
+    local laneIdx = grid.activeLane;
+    local lane = F.getGridLane(grid, laneIdx);
+    if knobIdx == 0 then
+        local startS = (lane.length > 0 and lane.length <= C.PAD_COLS) and 1 or (grid.stepPage * C.PAD_COLS + 1);
+        local span = (lane.length > 0 and lane.length <= C.PAD_COLS) and lane.length or C.PAD_COLS;
+        local curHits = F.countActiveStepsInSpan(lane.steps, startS, span);
+        local nextHits = F.clamp(curHits + delta, 0, span);
+        local mask = F.buildEuclideanMask(span, nextHits);
+        for i = 1, span do
+            if mask[i] then
+                F.getGridStep(lane, startS + i - 1).active = true;
+            else
+                lane.steps[startS + i - 1] = nil;
+            end
+        end
+        F.syncGridLaneEvents(pat, laneIdx);
+        F.refreshSeqPads();
+    elseif knobIdx == 1 then
+        lane.length = F.clamp(lane.length + delta, 0, 64);
+        F.syncGridLaneEvents(pat, laneIdx);
+        F.refreshSeqPads();
+    elseif knobIdx == 2 then
+        F.rotateGridLane(pat, laneIdx, (delta > 0) and 1 or -1);
+        F.refreshSeqPads();
+    else
+        if isDrum then
+            F.handlePadMixKnob(0, step);
+        else
+            local v = mpc.tracks.currentTrack.Volume.value;
+            mpc.tracks.currentTrack.Volume.value = F.clamp(v + step, 0.0, 1.0);
+        end
+    end
+end
+
+function F.readSmartKnobDisplay(knobIdx)
+    if S.smartPadMixLock then
+        return F.readPadMixDisplay(knobIdx);
+    end
+    if S.padMode == C.MODE_CLIP or S.padMode == C.MODE_TRACK then
+        return F.readTrackMixDisplay(knobIdx);
+    elseif S.padMode == C.MODE_STEP then
+        if S.altHeld then
+            if knobIdx == 0 then
+                return "STEP VEL", string.format("%d%%", F.getStepVelocityPercent());
+            elseif knobIdx == 1 then
+                return F.readTcGrooveDisplay(2);
+            elseif knobIdx == 2 then
+                return "TRK VOL", F.formatDb(mpc.tracks.currentTrack.VolumeDB.value);
+            end
+            return F.readTrackMixDisplay(1);
+        end
+        if knobIdx == 0 then
+            return F.readTcDivDisplay();
+        elseif knobIdx == 1 then
+            return F.readTcGrooveDisplay(1);
+        elseif knobIdx == 2 then
+            return F.readPadMixDisplay(0);
+        end
+        return F.readPadMixDisplay(1);
+    elseif S.padMode == C.MODE_SEQ then
+        return F.readSeqIdleKnobDisplay(knobIdx);
+    elseif S.padMode == C.MODE_DRUM then
+        if S.altHeld then
+            return F.readArpDisplay(knobIdx);
+        end
+        if knobIdx == 0 then
+            return F.readPadMixDisplay(0);
+        elseif knobIdx == 1 then
+            return F.readPadMixDisplay(1);
+        elseif knobIdx == 2 then
+            return "TRK VOL", F.formatDb(mpc.tracks.currentTrack.VolumeDB.value);
+        end
+        return F.readTrackMixDisplay(2);
+    end
+    -- NOTE modes
+    if S.altHeld then
+        return F.readTrackMixDisplay(knobIdx);
+    end
+    return F.readArpDisplay(knobIdx);
+end
+
+function F.handleSmartKnob(knobIdx, delta, step)
+    if S.smartPadMixLock then
+        F.handlePadMixKnob(knobIdx, step);
+        return;
+    end
+    if S.padMode == C.MODE_CLIP or S.padMode == C.MODE_TRACK then
+        F.handleTrackMixKnob(knobIdx, step);
+    elseif S.padMode == C.MODE_STEP then
+        if S.altHeld then
+            if knobIdx == 0 then
+                S.stepVelocityLevel = F.clamp(S.stepVelocityLevel + delta, 1, 16);
+                F.refreshStepPads();
+            elseif knobIdx == 1 then
+                F.handleTcGrooveKnob(2, delta);
+            elseif knobIdx == 2 then
+                local v = mpc.tracks.currentTrack.Volume.value;
+                mpc.tracks.currentTrack.Volume.value = F.clamp(v + step, 0.0, 1.0);
+            else
+                F.handleTrackMixKnob(1, step);
+            end
+        elseif knobIdx == 0 then
+            F.stepTcDiv(delta);
+        elseif knobIdx == 1 then
+            F.handleTcGrooveKnob(1, delta);
+        elseif knobIdx == 2 then
+            F.handlePadMixKnob(0, step);
+        else
+            F.handlePadMixKnob(1, step);
+        end
+    elseif S.padMode == C.MODE_SEQ then
+        F.handleSeqIdleKnob(knobIdx, delta, step);
+    elseif S.padMode == C.MODE_DRUM then
+        if S.altHeld then
+            F.handleArpKnob(knobIdx, delta);
+        elseif knobIdx == 0 then
+            F.handlePadMixKnob(0, step);
+        elseif knobIdx == 1 then
+            F.handlePadMixKnob(1, step);
+        elseif knobIdx == 2 then
+            local v = mpc.tracks.currentTrack.Volume.value;
+            mpc.tracks.currentTrack.Volume.value = F.clamp(v + step, 0.0, 1.0);
+        else
+            F.handleTrackMixKnob(2, step);
+        end
+    else
+        -- NOTE modes
+        if S.altHeld then
+            F.handleTrackMixKnob(knobIdx, step);
+        else
+            F.handleArpKnob(knobIdx, delta);
+        end
+    end
+end
 
 function F.readTrackMixDisplay(knobIdx)
     local tIdx = F.resolveCurrentNormalTrackIndex();
@@ -1128,8 +1524,16 @@ function F.readPadMixDisplay(knobIdx)
 end
 
 function F.readScriptKnobDisplay(knobIdx)
-    if S.knobMode == C.KNOB_MODE_PAD_MIX then
-        return F.readPadMixDisplay(knobIdx);
+    if S.knobMode == C.KNOB_MODE_SMART then
+        return F.readSmartKnobDisplay(knobIdx);
+    elseif S.knobMode == C.KNOB_MODE_MIXER then
+        return F.readMultiTrackDisplay(knobIdx);
+    elseif S.knobMode == C.KNOB_MODE_GROOVE then
+        local showArp = (S.grooveSubMode == 1) ~= S.altHeld;
+        if showArp then
+            return F.readArpDisplay(knobIdx);
+        end
+        return F.readTcGrooveDisplay(knobIdx);
     end
     return F.readTrackMixDisplay(knobIdx);
 end
@@ -1199,8 +1603,17 @@ function F.handleScriptKnob(knobIdx, rawValue)
     local step = (S.shiftHeld and C.MIXER_STEP_FINE or C.MIXER_STEP_COARSE) * delta;
     S.lastTouchedKnob = knobIdx + 1;
 
-    if S.knobMode == C.KNOB_MODE_PAD_MIX then
-        F.handlePadMixKnob(knobIdx, step);
+    if S.knobMode == C.KNOB_MODE_SMART then
+        F.handleSmartKnob(knobIdx, delta, step);
+    elseif S.knobMode == C.KNOB_MODE_MIXER then
+        F.handleMultiTrackKnob(knobIdx, step);
+    elseif S.knobMode == C.KNOB_MODE_GROOVE then
+        local showArp = (S.grooveSubMode == 1) ~= S.altHeld;
+        if showArp then
+            F.handleArpKnob(knobIdx, delta);
+        else
+            F.handleTcGrooveKnob(knobIdx, delta);
+        end
     else
         F.handleTrackMixKnob(knobIdx, step);
     end
@@ -1210,13 +1623,7 @@ function F.handleScriptKnob(knobIdx, rawValue)
 end
 
 function F.updateBankLED()
-    if S.knobMode == C.KNOB_MODE_TRACK_MIX then
-        F.sendButtonLED(C.CC_BANK_LEDS, C.BANK_LED_TRACK_MIX);
-    elseif S.knobMode == C.KNOB_MODE_PAD_MIX then
-        F.sendButtonLED(C.CC_BANK_LEDS, C.BANK_LED_PAD_MIX);
-    else
-        F.sendButtonLED(C.CC_BANK_LEDS, C.BANK_LED_QLINK[S.qlinkBank + 1] or C.BANK_LED_OFF);
-    end
+    F.sendButtonLED(C.CC_BANK_LEDS, C.BANK_LED_MODES[S.knobMode + 1] or C.BANK_LED_OFF);
 end
 
 function F.clearKnobMappings()
@@ -1962,8 +2369,12 @@ function F.setPadMode(newMode)
     end
 
     F.applyPadMappings();
-    S.activeParamName = "";
-    S.activeParamValue = "";
+    if S.knobMode == C.KNOB_MODE_SMART and S.seqHeldStep == nil then
+        S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
+    else
+        S.activeParamName = "";
+        S.activeParamValue = "";
+    end
 
     if newMode == C.MODE_CLIP then
         F.showNotify("CLIP MATRIX");
@@ -4025,26 +4436,40 @@ function F.handleBankButton()
     end
 
     if S.altHeld then
-        S.knobMode = (S.knobMode + 1) % 3;
-        F.applyKnobMappings();
-        if S.knobMode == C.KNOB_MODE_QLINK then
-            F.showNotify(string.format("Q-LINKS %d-%d", S.qlinkBank * 4 + 1, S.qlinkBank * 4 + 4));
-        elseif S.knobMode == C.KNOB_MODE_TRACK_MIX then
-            F.showNotify("TRACK MIX KNOBS");
+        if S.knobMode == C.KNOB_MODE_SMART then
+            S.smartPadMixLock = not S.smartPadMixLock;
+            F.applyKnobMappings();
+            F.showNotify(S.smartPadMixLock and "PAD/LAYER MIX" or "SMART KNOBS");
+        elseif S.knobMode == C.KNOB_MODE_MIXER then
+            S.mixerBank = (S.mixerBank + 1) % 4;
+            local firstT = F.getActiveTrackOriginX() + S.mixerBank * 4 + 1;
+            F.applyKnobMappings();
+            F.showNotify(string.format("MIXER T%d-%d", firstT, firstT + 3));
+        elseif S.knobMode == C.KNOB_MODE_GROOVE then
+            S.grooveSubMode = 1 - S.grooveSubMode;
+            F.applyKnobMappings();
+            F.showNotify((S.grooveSubMode == 1) and "ARP KNOBS" or "GROOVE TC");
         else
-            F.showNotify("PAD/LAYER MIX KNOBS");
+            S.qlinkBank = (S.qlinkBank + 1) % 4;
+            F.applyKnobMappings();
+            F.showNotify(string.format("Q-LINKS %d-%d", S.qlinkBank * 4 + 1, S.qlinkBank * 4 + 4));
         end
         return;
     end
 
-    -- MPC X Q-Link button feel: return to Q-Links from any mix mode, or cycle banks 1-4
-    if S.knobMode ~= C.KNOB_MODE_QLINK then
-        S.knobMode = C.KNOB_MODE_QLINK;
-    else
-        S.qlinkBank = (S.qlinkBank + 1) % 4;
-    end
+    -- 4-LED hardware mapping: CHANNEL (Smart) -> MIXER (4-Trk) -> USER 1 (Groove/Arp) -> USER 2 (Q-Links)
+    S.knobMode = (S.knobMode + 1) % 4;
     F.applyKnobMappings();
-    F.showNotify(string.format("Q-LINKS %d-%d", S.qlinkBank * 4 + 1, S.qlinkBank * 4 + 4));
+    if S.knobMode == C.KNOB_MODE_SMART then
+        F.showNotify(S.smartPadMixLock and "PAD/LAYER MIX" or "SMART KNOBS");
+    elseif S.knobMode == C.KNOB_MODE_MIXER then
+        local firstT = F.getActiveTrackOriginX() + S.mixerBank * 4 + 1;
+        F.showNotify(string.format("MIXER T%d-%d", firstT, firstT + 3));
+    elseif S.knobMode == C.KNOB_MODE_GROOVE then
+        F.showNotify((S.grooveSubMode == 1) and "ARP KNOBS" or "GROOVE TC");
+    else
+        F.showNotify(string.format("Q-LINKS %d-%d", S.qlinkBank * 4 + 1, S.qlinkBank * 4 + 4));
+    end
 end
 
 function F.handleTouchKnob(knobIdx)
@@ -4702,7 +5127,7 @@ function akaiFire.HandleMIDINoteOn(channel, note, velocity)
         return;
     elseif note == C.NOTE_ALT then
         S.altHeld = true;
-        if S.knobMode == C.KNOB_MODE_TRACK_MIX then
+        if S.knobMode ~= C.KNOB_MODE_QLINK and S.seqHeldStep == nil then
             S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
         end
         F.refreshTransportLEDs();
@@ -4796,7 +5221,7 @@ function akaiFire.HandleMIDINoteOff(channel, note, velocity)
         S.oledDirty = true;
     elseif note == C.NOTE_ALT then
         S.altHeld = false;
-        if S.knobMode == C.KNOB_MODE_TRACK_MIX then
+        if S.knobMode ~= C.KNOB_MODE_QLINK and S.seqHeldStep == nil then
             S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
         end
         F.refreshTransportLEDs();

@@ -13,7 +13,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 | File | Purpose |
 | --- | --- |
 | `akaiFire.ini` | MPC 3.11 controller manifest (`FL STUDIO FIRE`, `scriptVersion=1.0`) |
-| `akaiFire.lua` | Controller script (current banner: **`FIRE READY V17`**) |
+| `akaiFire.lua` | Controller script (current banner: **`FIRE READY V18`**) |
 | `native/` | Optional ARMv7 native helper (`clipbridge_lua.c`, `build.sh`, `test_bridge.py`, `clipbridge_lua.so`) for 2-way **MPC Clip Bridge** note sync |
 | `docs.html` | Self-contained interactive HTML visual guide & hardware inspector |
 | `ROADMAP.md` | Future sequencer mode ideas (polyrhythm, polyphony/chords, Euclidean, mod lanes) |
@@ -24,7 +24,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 
 1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC.
 2. On your MPC, open **Preferences → MIDI/Sync** and enable **Unverified Controller Scripts**.
-3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V17`** on load.
+3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V18`** on load.
 
 > **Optional 2-way Clip Bridge sync:** The script works 100% standalone with zero extra installs. If you also run **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (v1.5.0+ supports Gen 1 `3.11.0.12`), copy `native/clipbridge_lua.so` next to `akaiFire.lua` to enable live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.
 
@@ -192,14 +192,18 @@ Both layouts start at `A01` (lowest register) and play bottom-to-top via direct 
 - **`PAT ▲/▼`**: ±12 semitones (`SHIFT`: ±1 semitone). **`GRID ◄/►`**: ±12 semitones (`SHIFT`: MPC `Oct -` / `Oct +`).
 - **`SOLO 1–4`**: Stop Track Clips / Mute / Solo / Rec Arm (`SHIFT`: 4 quick note-range pages).
 
-## 4 Touch-Sensitive Knobs & 3 Knob Modes
+## 4 Touch-Sensitive Knobs & 4 `BANK` Modes
 
-Capacitive touch updates the OLED immediately with the parameter name and live value. Hold **`SHIFT`** while turning for fine adjustment.
+Capacitive touch updates the OLED immediately with the parameter name and live value. Hold **`SHIFT`** while turning for fine adjustment. In Grid Sequencer, holding any step still overrides all 4 knobs for per-step P-Locks.
 
-- **`BANK`**: Cycle Q-Link banks `1–4` → `5–8` → `9–12` → `13–16` (or snap back to Q-Links from either mix mode).
-- **`ALT + BANK`**: Cycle **Q-Links** → **Track Mix** → **Pad/Layer Mix**.
-  - **Track Mix**: Selected track Volume / Pan / Send 1 / Send 2 (`ALT`: Send 3 / Send 4).
-  - **Pad/Layer Mix**: Current pad/instrument Volume & Pan + current track Volume & Pan.
+| `BANK` LED | Mode | Knobs 1–4 | `ALT + BANK` (Sub-page) |
+| --- | --- | --- | --- |
+| **`CHANNEL`** *(default)* | **Context-Smart** | **Clip/Track**: Vol · Pan · Send 1 · Send 2 (`ALT`: Send 3/4) · **Step**: TC Div · TC Swing · Pad Vol · Pad Pan (`ALT`: Step Vel · TC Shift · Trk Vol · Trk Pan) · **Grid `DSEQ`/`MSEQ`**: Euc Hits · Lane Len · Rotate · Pad/Trk Vol (`ALT`: Swing · Shift · Pan · Send 1) · **Chord `PSEQ`**: Scale · Chord · Gate · Strum (`ALT`: Root · Oct · Prob · Vol) · **Drum**: Pad Vol/Pan · Trk Vol/Send 1 (`ALT`: Arp) · **Note**: Arp (`ALT`: Track Mix) | Toggle **Pad/Layer Mix** lock |
+| **`MIXER`** | **4-Track Faders** | Simultaneous **Volume** for 4 tracks (`T1–T4`, …, `T13–T16`; hold `ALT`: **Pan**) | Cycle fader banks `T1–4` → `T13–16` |
+| **`USER 1`** | **Groove TC / Arp** | **TC**: Time Div · Swing · Shift · Strength · **Arp**: Variation · Octaves · Note Len · Swing (`ALT` flips TC ↔ Arp) | Toggle default **TC** ↔ **Arp** |
+| **`USER 2`** | **Q-Links 1–16** | Direct infinite-CC MPC Q-Links (`1–4`, `5–8`, `9–12`, `13–16`) | Cycle Q-Link banks `1–4` → `13–16` |
+
+- **`BANK`**: Cycle the 4 modes (`CHANNEL` → `MIXER` → `USER 1` → `USER 2`).
 - **`SHIFT + BANK`**: Toggle Clip Matrix aperture **Follow TUI** on/off.
 
 ## Global MPC X / Live III Shortcuts, Transport & Encoder

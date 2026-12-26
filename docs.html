@@ -994,8 +994,8 @@
               </svg>
             </div>
             <div>
-              <div class="stat-value">3 Knob Modes</div>
-              <div class="stat-label">Q-Links 1&ndash;16, Track Mix (Vol/Pan/Sends), and Pad/Layer Mix</div>
+              <div class="stat-value">4 Knob Modes</div>
+              <div class="stat-label">Context-Smart, 4-Track Faders, Groove TC / Arp, and Q-Links 1&ndash;16</div>
             </div>
           </div>
 
@@ -1056,9 +1056,10 @@
           <div class="control-group">
             <span class="control-group-label">Knob Mode</span>
             <div class="pill-group" id="knobSwitchers">
-              <button class="switch-pill active-slate" data-knob="qlink">Q-Links 1&ndash;16</button>
-              <button class="switch-pill" data-knob="track_mix">Track Mix</button>
-              <button class="switch-pill" data-knob="pad_mix">Pad / Layer Mix</button>
+              <button class="switch-pill active-slate" data-knob="smart">Smart (CH)</button>
+              <button class="switch-pill" data-knob="mixer">4-Trk Mix</button>
+              <button class="switch-pill" data-knob="groove">TC / Arp</button>
+              <button class="switch-pill" data-knob="qlink">Q-Links</button>
             </div>
           </div>
 
@@ -1665,40 +1666,30 @@
                 <tbody>
                   <tr>
                     <td><span class="bank-leds" aria-label="CH LED on"><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
-                    <td><strong>Q-Links 1&ndash;4</strong></td>
-                    <td>QL 1</td><td>QL 2</td><td>QL 3</td><td>QL 4</td>
+                    <td><strong>Context-Smart</strong><br><span class="muted" style="font-size:0.74rem;">Default (ALT+BANK: Pad Mix)</span></td>
+                    <td colspan="4">Adapts to active mode: <strong>Clip/Track</strong> (Vol/Pan/Sends) &middot; <strong>Step</strong> (TC Div/Swing, Pad Vol/Pan) &middot; <strong>Grid</strong> (Euc Hits/Len/Rotate/Vol) &middot; <strong>Chord</strong> (Scale/Chord/Gate/Strum) &middot; <strong>Drum</strong> (Pad+Trk Mix) &middot; <strong>Note</strong> (Arp).</td>
                   </tr>
                   <tr>
                     <td><span class="bank-leds" aria-label="MIX LED on"><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
-                    <td><strong>Q-Links 5&ndash;8</strong></td>
-                    <td>QL 5</td><td>QL 6</td><td>QL 7</td><td>QL 8</td>
+                    <td><strong>4-Track Faders</strong><br><span class="muted" style="font-size:0.74rem;">ALT+BANK: T1&ndash;16</span></td>
+                    <td>T1 Vol<br><span class="muted" style="font-size:0.74rem;">ALT: Pan</span></td><td>T2 Vol<br><span class="muted" style="font-size:0.74rem;">ALT: Pan</span></td><td>T3 Vol<br><span class="muted" style="font-size:0.74rem;">ALT: Pan</span></td><td>T4 Vol<br><span class="muted" style="font-size:0.74rem;">ALT: Pan</span></td>
                   </tr>
                   <tr>
                     <td><span class="bank-leds" aria-label="U1 LED on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span></span></td>
-                    <td><strong>Q-Links 9&ndash;12</strong></td>
-                    <td>QL 9</td><td>QL 10</td><td>QL 11</td><td>QL 12</td>
+                    <td><strong>Groove TC / Arp</strong><br><span class="muted" style="font-size:0.74rem;">ALT flips &middot; ALT+BANK locks</span></td>
+                    <td>TC Div<br><span class="muted" style="font-size:0.74rem;">Arp: Var</span></td><td>TC Swing<br><span class="muted" style="font-size:0.74rem;">Arp: Oct</span></td><td>TC Shift<br><span class="muted" style="font-size:0.74rem;">Arp: Len</span></td><td>TC Strength<br><span class="muted" style="font-size:0.74rem;">Arp: Swing</span></td>
                   </tr>
                   <tr>
                     <td><span class="bank-leds" aria-label="U2 LED on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span></span></td>
-                    <td><strong>Q-Links 13&ndash;16</strong></td>
-                    <td>QL 13</td><td>QL 14</td><td>QL 15</td><td>QL 16</td>
-                  </tr>
-                  <tr>
-                    <td><span class="bank-leds" aria-label="CH and MIX LEDs on"><span class="bank-led-dot on"></span><span class="bank-led-dot on"></span><span class="bank-led-dot"></span><span class="bank-led-dot"></span></span></td>
-                    <td><strong>Track Mix</strong></td>
-                    <td>Vol (dB)</td><td>Pan</td><td>Send 1<br><span class="muted" style="font-size:0.74rem;">ALT: Send 3</span></td><td>Send 2<br><span class="muted" style="font-size:0.74rem;">ALT: Send 4</span></td>
-                  </tr>
-                  <tr>
-                    <td><span class="bank-leds" aria-label="U1 and U2 LEDs on"><span class="bank-led-dot"></span><span class="bank-led-dot"></span><span class="bank-led-dot on"></span><span class="bank-led-dot on"></span></span></td>
-                    <td><strong>Pad / Layer Mix</strong></td>
-                    <td>Pad Vol</td><td>Pad Pan</td><td>Track Vol</td><td>Track Pan</td>
+                    <td><strong>Q-Links 1&ndash;16</strong><br><span class="muted" style="font-size:0.74rem;">ALT+BANK: banks 1&ndash;4</span></td>
+                    <td>QL 1/5/9/13</td><td>QL 2/6/10/14</td><td>QL 3/7/11/15</td><td>QL 4/8/12/16</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
             <div class="callout-note" style="margin-top: 12px;">
-              <strong><kbd>BANK</kbd> button shortcuts:</strong> Tap cycles Q-Link banks 1&ndash;4 (or snaps back to Q-Links from Track/Pad Mix, just like MPC X). <kbd>ALT</kbd> + <kbd>BANK</kbd> cycles <strong>Q-Links &rarr; Track Mix &rarr; Pad/Layer Mix</strong>. <kbd>SHIFT</kbd> + <kbd>BANK</kbd> toggles Aperture Follow TUI.
+              <strong><kbd>BANK</kbd> button shortcuts:</strong> Tap cycles the 4 vertical LEDs (<strong>Context-Smart &rarr; 4-Track Faders &rarr; Groove TC/Arp &rarr; Q-Links</strong>). <kbd>ALT</kbd> + <kbd>BANK</kbd> cycles sub-pages inside the active mode (Pad Mix lock / Fader Bank / TC&harr;Arp / Q-Link Bank). <kbd>SHIFT</kbd> + <kbd>BANK</kbd> toggles Aperture Follow TUI.
             </div>
           </div>
 
@@ -2246,7 +2237,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
       })();
 
       // ---- Interactive Fire Diagram State ----
-      var state = { mode: 'clip', knob: 'qlink', mod: 'normal', part: 'pads', padRow: -1, padCol: -1 };
+      var state = { mode: 'clip', knob: 'smart', mod: 'normal', part: 'pads', padRow: -1, padCol: -1 };
       var padGroup = document.getElementById('padMatrixGroup');
       var padRects = [];
       var padTexts = [];
@@ -2309,27 +2300,37 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
       };
 
       var KNOB_META = {
-        qlink: { label: 'QL 1-4', param: 'CUTOFF', val: '64%', names: ['QL 1','QL 2','QL 3','QL 4'], leds: [1,0,0,0] },
-        track_mix: { label: 'TRK MIX', param: 'VOL', val: '-2.5 dB', names: ['VOL','PAN','SND 1','SND 2'], leds: [1,1,0,0] },
-        pad_mix: { label: 'PAD MIX', param: 'PAD VOL', val: '0.0 dB', names: ['P VOL','P PAN','T VOL','T PAN'], leds: [0,0,1,1] }
+        smart: { label: 'SMART TRK', param: 'VOL', val: '-2.5 dB', names: ['VOL','PAN','SND 1','SND 2'], leds: [1,0,0,0] },
+        mixer: { label: 'MIX T1-4', param: 'T1 VOL', val: '0.0 dB', names: ['T1','T2','T3','T4'], leds: [0,1,0,0] },
+        groove: { label: 'TC GROOVE', param: 'SWING', val: '58%', names: ['DIV','SWING','SHIFT','STR'], leds: [0,0,1,0] },
+        qlink: { label: 'QL 1-4', param: 'CUTOFF', val: '64%', names: ['QL 1','QL 2','QL 3','QL 4'], leds: [0,0,0,1] }
       };
+
+      function getSmartKnobNames(m, alt) {
+        if (m === 'step') return alt ? ['S VEL','SHIFT','T VOL','PAN'] : ['DIV','SWING','P VOL','P PAN'];
+        if (m === 'dseq' || m === 'mseq') return alt ? ['SWING','SHIFT','PAN','SND 1'] : ['EUC','LEN','ROT','VOL'];
+        if (m === 'pseq') return alt ? ['ROOT','OCT','PROB','VOL'] : ['SCALE','CHORD','GATE','STRUM'];
+        if (m === 'drum') return alt ? ['VAR','OCT','LEN','SWING'] : ['P VOL','P PAN','T VOL','SND 1'];
+        if (m === 'note_4th' || m === 'note_piano') return alt ? ['VOL','PAN','SND 1','SND 2'] : ['VAR','OCT','LEN','SWING'];
+        return alt ? ['VOL','PAN','SND 3','SND 4'] : ['VOL','PAN','SND 1','SND 2'];
+      }
 
       function getInspectorInfo(part) {
         var m = state.mode;
         if (part === 'bank') return {
           title: 'BANK Button & 4 Indicator LEDs',
-          sub: 'Switches Q-Link banks and Mix knob modes',
-          tap: 'Cycles Q-Link banks 1-4 (or returns straight to Q-Links from Track/Pad Mix).',
+          sub: 'Maps 1:1 to CHANNEL / MIXER / USER 1 / USER 2',
+          tap: 'Cycles Context-Smart (CH) -> 4-Track Faders (MIX) -> Groove TC/Arp (U1) -> Q-Links (U2).',
           shift: 'Toggles Clip Aperture Follow TUI on/off.',
-          alt: 'Cycles Q-Links -> Track Mix -> Pad/Layer Mix.',
-          hold: 'Shows active bank via CH / MIX / U1 / U2 LEDs.'
+          alt: 'Cycles sub-page inside active mode (Pad Mix lock / Fader Bank / TC<->Arp / Q-Link Bank).',
+          hold: 'Single vertical LED shows active knob mode.'
         };
         if (part === 'knobs') return {
           title: '4 Capacitive Touch Encoders',
           sub: (m === 'dseq' || m === 'mseq' || m === 'pseq') ? ('Hold a step pad for p-locks · else ' + KNOB_META[state.knob].label) : (KNOB_META[state.knob].label + ' active'),
-          tap: m === 'dseq' ? 'Normal: active knob mode. While holding a step: Velocity · Probability · Ratchet (x1–x8) · Nudge.' : (m === 'mseq' ? 'Normal: active knob mode. While holding a step: Velocity · Probability · Gate (25–400%) · Nudge.' : (m === 'pseq' ? 'Normal: active knob mode. While holding a Row 1 step: Voicing · Strum · Gate (25–400%) · Probability.' : (state.knob === 'qlink' ? 'Controls direct MPC Q-Links 1-16; touch updates OLED.' : (state.knob === 'track_mix' ? 'Track Vol, Pan, Send 1, Send 2.' : 'Current Pad/Inst Vol & Pan + Track Vol & Pan.')))),
+          tap: m === 'dseq' ? 'Idle Smart: Euc Hits · Lane Len · Rotate · Pad Vol. Hold step: Vel · Prob · Ratchet · Nudge.' : (m === 'mseq' ? 'Idle Smart: Euc Hits · Lane Len · Rotate · Trk Vol. Hold step: Vel · Prob · Gate · Nudge.' : (m === 'pseq' ? 'Idle Smart: Scale · Chord · Gate · Strum. Hold Row 1 step: Voicing · Strum · Gate · Prob.' : (state.knob === 'smart' ? 'Adapts automatically to active mode (ALT+BANK locks Pad/Layer Mix).' : (state.knob === 'mixer' ? 'Controls Volume of 4 tracks at once (T1-4 .. T13-16).' : (state.knob === 'groove' ? 'TC Time Div · Swing · Shift · Strength (ALT+BANK locks Arp).' : 'Direct MPC Q-Links 1-16 (ALT+BANK cycles banks 1-4).'))))),
           shift: 'Enables fine-adjust resolution on every knob.',
-          alt: state.knob === 'track_mix' ? 'Switches Knobs 3 & 4 to Send 3 & Send 4.' : 'Same parameter (no ALT layer).',
+          alt: state.knob === 'mixer' ? 'Controls Pan for those 4 tracks.' : (state.knob === 'groove' ? 'Flips temporarily between TC Groove and Arp controls.' : 'Secondary parameter layer for the active mode.'),
           hold: 'Touching any knob updates OLED Row 2 & Row 3.'
         };
         if (part === 'oled') return {
@@ -2608,8 +2609,10 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
 
         // OLED
         document.getElementById('oledRow0L').textContent = MODE_META[m].tag.padEnd(5, ' ') + ' >';
-        var r2 = k.label + ' ' + (state.mod === 'shift' ? '[FINE]' : (state.mod === 'alt' && state.knob === 'track_mix' ? 'SEND3' : k.param));
-        if (state.mod === 'alt' && state.knob === 'track_mix') r2 = 'MIX S3/4 SEND3';
+        var alt = state.mod === 'alt';
+        var kNames = state.knob === 'smart' ? getSmartKnobNames(m, alt) : (state.knob === 'groove' && alt ? ['VAR','OCT','LEN','SWING'] : k.names);
+        var kLabel = state.knob === 'mixer' && alt ? 'PAN T1-4' : (state.knob === 'groove' && alt ? 'ARP CTRL' : k.label);
+        var r2 = kLabel + ' ' + (state.mod === 'shift' ? '[FINE]' : kNames[0]);
         document.getElementById('oledRow2').textContent = r2;
         document.getElementById('oledRow3').textContent = MODE_META[m].row3;
 
@@ -2618,9 +2621,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         k.leds.forEach(function (on, i) {
           document.getElementById(ledIds[i]).setAttribute('fill', on ? '#f97316' : '#2b313c');
         });
-        k.names.forEach(function (nm, i) {
-          if (state.mod === 'alt' && state.knob === 'track_mix' && i === 2) nm = 'SND 3';
-          if (state.mod === 'alt' && state.knob === 'track_mix' && i === 3) nm = 'SND 4';
+        kNames.forEach(function (nm, i) {
           document.getElementById('knobLbl' + (i + 1)).textContent = nm;
         });
 
