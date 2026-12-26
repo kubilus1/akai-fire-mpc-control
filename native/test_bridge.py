@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host integration test for native/clipbridge_lua_host.so against a mock Clip Bridge v2 socket."""
+"""Host integration test for native/clipbridge_lua_host.so zero-symbol IPC against a mock Clip Bridge v2 socket."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SO_PATH = ROOT / "clipbridge_lua_host.so"
+
+RX_ARGS = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ",", ";", "-", "V")
 
 
 class MockClipBridgeServer:
@@ -129,85 +131,121 @@ class MockClipBridgeServer:
                 conn.close()
 
 
-def wait_for_snap(snap_path: Path, predicate, timeout: float = 3.0) -> str:
+def bind_lib(lib: ctypes.CDLL):
+    names = [
+        "fire_cb_start", "fire_cb_stop", "fire_cb_rx_begin", "fire_cb_rx",
+        "fire_cb_t0", "fire_cb_t1", "fire_cb_t2", "fire_cb_t3", "fire_cb_t4",
+        "fire_cb_t5", "fire_cb_t6", "fire_cb_t7", "fire_cb_t8", "fire_cb_t9",
+        "fire_cb_tc", "fire_cb_ts", "fire_cb_tm",
+        "fire_cb_tR", "fire_cb_tS", "fire_cb_tA", "fire_cb_tE",
+    ]
+    funcs = {}
+    for n in names:
+        fn = getattr(lib, n)
+        fn.argtypes = [ctypes.c_void_p]
+        fn.restype = ctypes.c_int
+        funcs[n] = fn
+    return funcs
+
+
+def send_cmd(funcs, cmd: str) -> None:
+    if cmd.startswith("REPLACE"):
+        funcs["fire_cb_tR"](None)
+        rest = cmd[7:]
+    elif cmd.startswith("SYNC"):
+        funcs["fire_cb_tS"](None)
+        rest = cmd[4:]
+    elif cmd.startswith("ACTIVE"):
+        funcs["fire_cb_tA"](None)
+        rest = cmd[6:]
+    else:
+        raise ValueError(f"Unsupported cmd prefix: {cmd!r}")
+    ch_map = {str(d): f"fire_cb_t{d}" for d in range(10)}
+    ch_map[","] = "fire_cb_tc"
+    ch_map[";"] = "fire_cb_ts"
+    ch_map["-"] = "fire_cb_tm"
+    for ch in rest:
+        funcs[ch_map[ch]](None)
+    funcs["fire_cb_tE"](None)
+
+
+def poll_rx(funcs) -> str | None:
+    if funcs["fire_cb_rx_begin"](None) != 1:
+        return None
+    out = []
+    while True:
+        rc = funcs["fire_cb_rx"](None)
+        if rc == 0:
+            break
+        assert 1 <= rc <= len(RX_ARGS), f"Unexpected rx return code: {rc}"
+        out.append(RX_ARGS[len(RX_ARGS) - rc])
+    return "".join(out)
+
+
+def wait_for_rx(funcs, predicate, timeout: float = 3.5) -> str:
     deadline = time.monotonic() + timeout
     last = ""
     while time.monotonic() < deadline:
-        if snap_path.exists():
-            txt = snap_path.read_text(encoding="utf-8")
-            last = txt
-            if predicate(txt):
-                return txt
+        snap = poll_rx(funcs)
+        if snap is not None:
+            last = snap
+            if predicate(snap):
+                return snap
         time.sleep(0.05)
-    raise AssertionError(f"Timed out waiting for snapshot condition; last={last!r}")
+    raise AssertionError(f"Timed out waiting for rx snapshot condition; last={last!r}")
 
 
 def main() -> int:
     assert SO_PATH.exists(), f"Missing {SO_PATH}; run ./build.sh host first"
-    lib = ctypes.CDLL(str(SO_PATH))
-    lib.fire_cb_start.argtypes = [ctypes.c_void_p]
-    lib.fire_cb_stop.argtypes = [ctypes.c_void_p]
-    lib.fire_cb_poll.argtypes = [ctypes.c_void_p]
-    lib.fire_cb_cmd.argtypes = [ctypes.c_void_p]
+    funcs = bind_lib(ctypes.CDLL(str(SO_PATH)))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         sock_path = tmp_path / "mpc-ext.sock"
         snap_path = tmp_path / "akaifire_cb_snap.txt"
-        cmd_path = tmp_path / "akaifire_cb_cmd.txt"
 
         os.environ["MPC_EXT_SOCK"] = str(sock_path)
         os.environ["FIRE_CB_TMPDIR"] = str(tmp_path)
 
-        # 1. Offline behavior when socket does not exist
-        lib.fire_cb_start(None)
+        funcs["fire_cb_start"](None)
         try:
-            offline = wait_for_snap(snap_path, lambda s: s.startswith("V1,") and ",0,0,0,-1,-1,0,0" in s)
-            assert not any(c.isspace() for c in offline), f"Whitespace in snapshot: {offline!r}"
-            print("[pass] offline ready=0 snapshot:", offline)
+            offline = wait_for_rx(funcs, lambda s: s.startswith("V1,") and ",0,0,0,-1,-1,0,0" in s)
+            assert offline == snap_path.read_text(encoding="utf-8"), (offline, snap_path.read_text())
+            print("[pass] offline ready=0 rx stream:", offline)
 
-            # 2. Bring mock server online and trigger SYNC
             srv = MockClipBridgeServer(sock_path)
             srv.start()
             try:
-                cmd_path.write_text("ACTIVE,1", encoding="utf-8")
-                lib.fire_cb_cmd(None)
+                send_cmd(funcs, "ACTIVE,1")
                 time.sleep(0.05)
-                cmd_path.write_text("SYNC,1", encoding="utf-8")
-                lib.fire_cb_cmd(None)
+                send_cmd(funcs, "SYNC,1")
 
-                online = wait_for_snap(
-                    snap_path,
+                online = wait_for_rx(
+                    funcs,
                     lambda s: ",1,1,42," in s and ";36,0,110,200,100;" in s,
                     timeout=4.0,
                 )
-                assert not any(c.isspace() for c in online), f"Whitespace in snapshot: {online!r}"
                 assert ";38,480,102,200,100" in online, online
-                print("[pass] hydrated snapshot:", online)
+                assert online == snap_path.read_text(encoding="utf-8")
+                print("[pass] hydrated rx stream:", online)
 
-                # 3. REPLACE kick lane (note 36) with epoch guard
-                cmd_path.write_text(
-                    "REPLACE,2,0,1,36,0,3840,42,2;36,0,127,204,100;36,1920,100,204,75",
-                    encoding="utf-8",
-                )
-                lib.fire_cb_cmd(None)
+                send_cmd(funcs, "REPLACE,2,0,1,36,0,3840,42,2;36,0,127,204,100;36,1920,100,204,75")
 
-                after = wait_for_snap(
-                    snap_path,
+                after = wait_for_rx(
+                    funcs,
                     lambda s: s.split(";", 1)[0].split(",")[2] == "2" and ";36,1920,100,204,75" in s,
                     timeout=3.0,
                 )
                 assert "if_epoch=42" in srv.replace_headers[0], srv.replace_headers
                 assert ";36,960," not in after, after
                 assert ";38,480,102,200,100" in after, after
-                print("[pass] replace + refresh snapshot:", after)
+                print("[pass] replace + refresh rx stream:", after)
                 print("[pass] server received header:", srv.replace_headers[0])
             finally:
                 srv.stop()
         finally:
-            lib.fire_cb_stop(None)
+            funcs["fire_cb_stop"](None)
             assert not snap_path.exists(), "fire_cb_stop should clean snap file"
-            assert not cmd_path.exists(), "fire_cb_stop should clean cmd file"
             print("[pass] clean shutdown & IPC cleanup")
 
     return 0

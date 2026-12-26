@@ -787,8 +787,22 @@
     /* Install Steps */
     .steps-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .steps-grid.steps-wide {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-head h3 {
+      margin: 0;
     }
 
     .step-card {
@@ -811,6 +825,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
       width: 28px;
       height: 28px;
       border-radius: var(--radius-pill);
@@ -827,15 +842,15 @@
 
     pre {
       margin: 0;
-      padding: 10px 12px;
+      padding: 12px 14px;
       border-radius: var(--radius-sm);
       background: var(--code-bg);
       border: 1px solid var(--border);
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.8rem;
       overflow-x: auto;
       color: var(--text);
-      line-height: 1.45;
+      line-height: 1.55;
     }
 
     footer {
@@ -887,6 +902,10 @@
       }
       .hardware-stage {
         padding: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
     }
   </style>
@@ -1363,9 +1382,9 @@
               <text x="12" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">SOLO 1-4</text>
               <text x="120" y="18" fill="#94a3b8" font-size="9" font-family="ui-monospace, monospace">STEPS 1-16 (A01-A16) · LANE · TRACK · 16-LEVEL VELOCITY BAR</text>
               <rect x="12" y="28" width="96" height="24" rx="5" fill="#1e293b" stroke="#64748b"/>
-              <text x="60" y="43" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BAR- (1/8)</text>
+              <text x="60" y="43" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">STEP&lt; (1/8)</text>
               <rect x="12" y="59" width="96" height="24" rx="5" fill="#1e293b" stroke="#64748b"/>
-              <text x="60" y="74" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">BAR+ (1/16)</text>
+              <text x="60" y="74" fill="#e2e8f0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">STEP&gt; (1/16)</text>
               <rect x="12" y="90" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
               <text x="60" y="105" fill="#bbf7d0" font-size="8.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">LOOP (1/16T)</text>
               <rect x="12" y="121" width="96" height="24" rx="5" fill="#14532d" stroke="#22c55e"/>
@@ -1380,7 +1399,7 @@
             <ul class="card-bullets">
               <li><strong>Row 2 (Zero-Flash Pad Select):</strong> Uses native <strong><code>fKey4</code> (<code>PAD SEL</code>)</strong> on the active bank for zero-flash lane picking (falling back to a fast <code>Main Mode</code> hop across banks <code>A&ndash;H</code>), at the velocity chosen on <strong>Row 4</strong> (<kbd>ALT</kbd> selects silently at <code>1%</code>). Safely pauses/resumes <strong>REC / OVERDUB</strong> so zero ghost notes are recorded.</li>
               <li><strong>Row 3 &amp; Row 4:</strong> Row 3 selects Track (<code>1&ndash;16</code>, moving single <code>RecArm</code> automatically); Row 4 is a <strong>16-level Velocity Bar</strong> (bright white = active, blue &rarr; green &rarr; amber &rarr; red).</li>
-              <li><strong>Native Softkeys (<code>fKey1&ndash;6</code>):</strong> <kbd>GRID ◄/►</kbd> switches step banks <code>A&ndash;H</code> (<kbd>SHIFT</kbd>: <strong>BAR &minus;/+</strong>). <kbd>PAT ▲/▼</kbd> switches drum banks <code>A&ndash;H</code> (<kbd>SHIFT</kbd>: <strong>PAD &minus;/+</strong>). <kbd>SOLO 1&ndash;4</kbd>: <strong>BAR &minus; / BAR + / Loop / TC</strong> (<kbd>SHIFT</kbd>: TC division; <kbd>ALT</kbd>: <strong>PAD &minus; / PAD + / Undo / Redo</strong>).</li>
+              <li><strong>Native Softkeys (<code>fKey1&ndash;6</code>):</strong> <kbd>GRID ◄/►</kbd> moves <strong>BAR &minus;/+</strong> (<kbd>SHIFT</kbd>: step banks <code>A&ndash;H</code>). <kbd>PAT ▲/▼</kbd> switches drum banks <code>A&ndash;H</code> (<kbd>SHIFT</kbd>: <strong>PAD &minus;/+</strong>). <kbd>SOLO 1&ndash;4</kbd>: <strong>STEP &lt; / STEP &gt; / Loop / TC</strong> (<kbd>SHIFT</kbd>: TC division; <kbd>ALT</kbd>: <strong>PAD &minus; / PAD + / Undo / Redo</strong>).</li>
             </ul>
           </article>
 
@@ -1419,7 +1438,7 @@
             <ul class="card-bullets">
               <li><strong>Pads &amp; Polymeter:</strong> Lanes always stay in MPC Grid View order (lowest pad bottom, highest pad top). Tap to toggle a step (zero <em>Main Mode</em> flash). <kbd>SHIFT</kbd>+pad sets that lane&rsquo;s loop length (<code>1&ndash;64</code> / <code>AUTO</code>). <kbd>ALT</kbd>+pad toggles accent (<code>100%</code> / <code>55%</code>).</li>
               <li><strong>Hold Step + 4 Fire Knobs:</strong> Knob 1 <strong>Velocity</strong> (<code>5&ndash;100%</code>) &middot; Knob 2 <strong>Probability</strong> (<code>10&ndash;100%</code>) &middot; Knob 3 <strong>Ratchet</strong> (<code>x1&ndash;x8</code>) &middot; Knob 4 <strong>Nudge</strong> (<code>&minus;60..+60</code> ticks). Tap an <strong>MPC Live pad</strong> while holding a step to capture its velocity without reordering lanes.</li>
-              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages <strong>Bars 1&ndash;4</strong> (<kbd>SHIFT</kbd>: resolution <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> jumps explicit 4-pad pages (<code>▲</code> higher, <code>▼</code> lower: <code>P1 A01&ndash;A04</code> &rarr; <code>P32 H13&ndash;H16</code>; <kbd>SHIFT</kbd>+<kbd>PAT</kbd> rotates lane, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd> sets length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear &amp; <code>AUTO</code>; <kbd>ALT</kbd>: cycle Euclidean fill <code>4/5/7/8/11/16</code>).</li>
+              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: resolution <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> jumps explicit 4-pad pages (<code>▲</code> higher, <code>▼</code> lower: <code>P1 A01&ndash;A04</code> &rarr; <code>P32 H13&ndash;H16</code>; <kbd>SHIFT</kbd>+<kbd>PAT</kbd> rotates lane, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd> sets length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear &amp; <code>AUTO</code>; <kbd>ALT</kbd>: cycle Euclidean fill <code>4/5/7/8/11/16</code>).</li>
               <li><strong>Note ownership:</strong> MPC 3.11&rsquo;s <code>events</code> API can only edit/delete notes created by <code>DSEQ</code>/<code>MSEQ</code>/<code>PSEQ</code> (use Orange <strong>STEP</strong> for pre-existing notes).</li>
             </ul>
           </article>
@@ -1441,7 +1460,7 @@
             <ul class="card-bullets">
               <li><strong>Pads &amp; Legato:</strong> Tap to toggle a note (full multi-row polyphony). <kbd>SHIFT</kbd>+pad sets loop length (<code>1&ndash;64</code> / <code>AUTO</code>). <kbd>ALT</kbd>+pad toggles <code>115%</code> legato slide (amber tint).</li>
               <li><strong>Hold Step + 4 Fire Knobs:</strong> Knob 1 <strong>Velocity</strong> (<code>5&ndash;100%</code>) &middot; Knob 2 <strong>Probability</strong> (<code>10&ndash;100%</code>) &middot; Knob 3 <strong>Gate</strong> (<code>25&ndash;400%</code>) &middot; Knob 4 <strong>Nudge</strong> (<code>&minus;60..+60</code> ticks). Tap an <strong>MPC Live pad</strong> while holding a step to capture velocity.</li>
-              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages <strong>Bars 1&ndash;4</strong> (<kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> pages 4 chromatic notes (<code>▲</code> higher, <code>▼</code> lower; <kbd>SHIFT</kbd>+<kbd>PAT</kbd>: rotate, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd>: length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear; <kbd>ALT</kbd>: Euclidean fill).</li>
+              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> pages 4 chromatic notes (<code>▲</code> higher, <code>▼</code> lower; <kbd>SHIFT</kbd>+<kbd>PAT</kbd>: rotate, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd>: length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear; <kbd>ALT</kbd>: Euclidean fill).</li>
             </ul>
           </article>
 
@@ -1921,12 +1940,15 @@ python3 tools/validate_script.py</pre>
           </div>
 
           <div class="step-card">
-            <span class="step-num">2</span>
-            <h3>Copy to Internal Storage</h3>
-            <p class="muted" style="margin:0; font-size:0.84rem;">Place both files in the MPC user controller scripts folder:</p>
-            <pre>/MPC/ControllerScripts/
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3>Copy to Internal Storage</h3>
+            </div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">Place both files in the MPC user controller scripts folder (<code>Internal/MIDI Control/</code> or <code>MPC Documents/Devices/</code>):</p>
+            <pre>MPC Documents/Devices/
   ├── akaiFire.ini
-  └── akaiFire.lua</pre>
+  ├── akaiFire.lua
+  └── clipbridge_lua.so   # optional (for Clip Bridge)</pre>
           </div>
 
           <div class="step-card">
@@ -1938,7 +1960,60 @@ python3 tools/validate_script.py</pre>
           <div class="step-card warning">
             <span class="step-num">!</span>
             <h3>Safe Reload Warning</h3>
-            <p style="margin:0; font-size:0.84rem; color: var(--text);">When updating script files on the MPC, <strong>unplug the Akai Fire USB cable first</strong> before toggling Unverified Controller Scripts off/on &mdash; or simply restart the MPC after copying.</p>
+            <p style="margin:0; font-size:0.84rem; color: var(--text);">Toggling Unverified Controller Scripts in Preferences can crash Gen 1 MPC 3.11.0. Reboot after copying &mdash; or restart cleanly via Developer Mode SSH: <code>systemctl restart acvs</code>.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 24px;">
+          <div class="card-header">
+            <div>
+              <h3>Optional: 2-Way Clip Bridge Sync (<code>DSEQ*</code> / <code>MSEQ*</code> / <code>PSEQ*</code>)</h3>
+              <p class="muted" style="margin:0;">Read &amp; edit pre-existing MPC notes inside Grid Sequencer &middot; falls back cleanly to pure Lua if absent</p>
+            </div>
+            <span class="badge badge-blue">Optional Addin</span>
+          </div>
+
+          <div class="steps-grid steps-wide" style="margin-top: 14px;">
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">1</span>
+                <h3>Install <code>mpc-clip-bridge</code></h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Enable <strong>Developer Mode</strong> (Preferences &rarr; Enhancements), unzip the Gen 1 ARMv7 <code>v1.5.0</code> release, then install over SSH:</p>
+              <pre>scp -r MPC-Clip-Bridge-1.5.0 root@&lt;mpc-ip&gt;:/tmp/
+ssh -t root@&lt;mpc-ip&gt; "sh /tmp/MPC-Clip-Bridge-1.5.0/install.sh"
+ssh root@&lt;mpc-ip&gt; "/data/mpc-addins/clip-bridge/mpc-clip-ctl hello"</pre>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">2</span>
+                <h3>Place <code>clipbridge_lua.so</code> Beside Script</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Copy <code>native/clipbridge_lua.so</code> into the <strong>exact same folder</strong> as <code>akaiFire.ini</code> and <code>akaiFire.lua</code>, then restart MPC:</p>
+              <pre>scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so \
+  "root@&lt;mpc-ip&gt;:/sdcard/MPC Documents/Devices/"
+ssh root@&lt;mpc-ip&gt; "systemctl restart acvs"</pre>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">3</span>
+                <h3>Verify Live Sync</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Open a project and toggle into Red <strong>Grid Sequencer</strong> (<code>STEP</code>). The OLED flashes <strong><code>CLIP BRIDGE ON</code></strong> and shows <strong><code>DSEQ*</code> / <code>MSEQ*</code> / <code>PSEQ*</code></strong> while existing clip notes light up on the pads.</p>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">4</span>
+                <h3>Logs, Disable &amp; Uninstall</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Re-run <code>install.sh</code> after cold reboots (<code>/run</code> is tmpfs) or firmware updates. Inspect logs or roll back anytime:</p>
+              <pre>ssh root@&lt;mpc-ip&gt; "journalctl -f -t az01-launch-MPC"
+ssh root@&lt;mpc-ip&gt; "touch /data/mpc-addins/clip-bridge/disabled &amp;&amp; systemctl restart acvs"
+ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
+            </div>
           </div>
         </div>
       </div>
@@ -2263,15 +2338,15 @@ python3 tools/validate_script.py</pre>
         if (part === 'gridnav') return {
           title: 'GRID ◄ / ► Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Scroll Tracks Left / Right.' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars 1-4 (S1-16 .. S49-64).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
-          shift: m === 'clip' || m === 'track' ? 'Bank Track Strip by 16.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
+          tap: m === 'clip' || m === 'track' ? 'Scroll Tracks Left / Right.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars across full clip/sequence length (up to 256+ bars / 8,192 steps).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
+          shift: m === 'clip' || m === 'track' ? 'Bank Track Strip by 16.' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
           alt: 'Global: Previous / Next Track (works in every mode).',
           hold: 'Single press action.'
         };
         if (part === 'solo') return {
           title: 'SOLO 1-4 Side Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' ? 'Launch Scene rows 1-4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'BAR- / BAR+ (fKey2 / fKey3) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))))),
+          tap: m === 'clip' ? 'Launch Scene rows 1-4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'STEP < / STEP > (banks A-H) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))))),
           shift: m === 'clip' ? 'Select scene row.' : (m === 'step' ? 'TC Division: 1/8, 1/16, 1/16T, 1/32.' : ((m === 'dseq' || m === 'mseq') ? 'Clear lane (all 64 steps) & reset length to AUTO.' : (m === 'pseq' ? '3: Clear all 64 steps · 4: Rotate +1 step.' : (m.indexOf('note') === 0 ? 'Jump directly to register pages P4..P1.' : 'Same as tap.')))),
           alt: m === 'clip' ? 'Capture new scene (InsertRowAndCapture).' : (m === 'step' ? 'PAD- / PAD+ (fKey5 / fKey6) / Undo / Redo.' : ((m === 'dseq' || m === 'mseq') ? 'Cycle Euclidean fill (4 / 5 / 7 / 8 / 11 / 16) on lane.' : 'Same as tap.')),
           hold: 'Single press action with live LED feedback.'

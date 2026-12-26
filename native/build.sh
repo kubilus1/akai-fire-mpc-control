@@ -7,7 +7,7 @@ TARGET="${1:-host}"
 build_host() {
     echo "[build] Building host test library clipbridge_lua_host.so..."
     gcc -O2 -Wall -Wextra -Werror -std=gnu11 -shared -fPIC -fvisibility=hidden -pthread \
-        -o clipbridge_lua_host.so clipbridge_lua.c -ldl -lpthread
+        -o clipbridge_lua_host.so clipbridge_lua.c -lpthread
     ls -lh clipbridge_lua_host.so
 }
 
@@ -20,7 +20,7 @@ build_armv7() {
         arm-linux-gnueabihf-gcc -O2 -Wall -Wextra -Werror -std=gnu11 -shared -fPIC -fvisibility=hidden \
             -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard \
             -fno-unwind-tables -fno-asynchronous-unwind-tables -pthread \
-            -o clipbridge_lua.so clipbridge_lua.c -ldl -lpthread
+            -o clipbridge_lua.so clipbridge_lua.c -lpthread
         arm-linux-gnueabihf-strip --strip-unneeded clipbridge_lua.so
         echo "[verify] ELF header:"
         arm-linux-gnueabihf-readelf -h clipbridge_lua.so | grep -E "Class:|Machine:|Flags:"

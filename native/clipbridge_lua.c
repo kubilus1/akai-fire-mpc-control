@@ -5,11 +5,12 @@
  * Connects asynchronously on a dedicated pthread worker to MPC Clip Bridge
  * (/run/mpc-ext.sock, protocol v2) so MPC's UI/Lua thread never blocks.
  *
- * Zero link-time Lua dependency: resolves lua_gettop / lua_tolstring /
- * lua_pushlstring dynamically via dlsym(RTLD_DEFAULT, ...). If the MPC
- * binary strips Lua C symbols, falls back transparently to whitespace-free
- * atomic temp files (<tmpdir>/akaifire_cb_snap.txt and akaifire_cb_cmd.txt)
- * readable/writable from mpc.filesystem.Read / Write.
+ * Zero link-time Lua dependency AND zero dlsym/lua_* symbol requirements:
+ * uses standard Lua 5.4 lua_CFunction stack-return semantics for C -> Lua
+ * snapshot streaming (fire_cb_rx_begin / fire_cb_rx) and 17 zero-arg token
+ * functions (fire_cb_t0..t9, tc, ts, tm, tR, tS, tA, tE) for Lua -> C commands.
+ * Still atomically writes <tmpdir>/akaifire_cb_snap.txt as a read-only debug
+ * view over SSH.
  *
  * Environment overrides (used by host tests):
  *   MPC_EXT_SOCK   - Unix domain stream socket path (default /run/mpc-ext.sock)
@@ -17,7 +18,6 @@
  */
 
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -36,10 +36,10 @@
 
 #define CB_DEFAULT_SOCK    "/run/mpc-ext.sock"
 #define CB_DEFAULT_TMPDIR  "/tmp"
-#define CB_SNAP_BUF_SIZE   32768
+#define CB_SNAP_BUF_SIZE   65536
 #define CB_CMD_BUF_SIZE    32768
 #define CB_LINE_BUF_SIZE   1024
-#define CB_MAX_SNAP_NOTES  512
+#define CB_MAX_SNAP_NOTES  2048
 #define CB_MAX_BATCH_NOTES 512
 #define CB_CONNECT_MS      800
 #define CB_IO_TIMEOUT_MS   1500
@@ -49,10 +49,6 @@
 #define CB_CMD_QUEUE_CAP   8
 
 #define CB_EXPORT __attribute__((visibility("default")))
-
-typedef int (*lua_gettop_fn)(void *L);
-typedef const char *(*lua_tolstring_fn)(void *L, int idx, size_t *len);
-typedef const char *(*lua_pushlstring_fn)(void *L, const char *s, size_t len);
 
 typedef struct {
     int64_t tick;
@@ -76,15 +72,9 @@ static int g_running = 0;
 static int g_stop = 0;
 static pthread_t g_worker;
 
-static lua_gettop_fn g_lua_gettop = NULL;
-static lua_tolstring_fn g_lua_tolstring = NULL;
-static lua_pushlstring_fn g_lua_pushlstring = NULL;
-static int g_lua_syms_probed = 0;
-
 static char g_sock_path[256];
 static char g_snap_path[320];
 static char g_snap_tmp_path[336];
-static char g_cmd_path[320];
 
 static cb_queue_t g_cmdq;
 static int g_active = 0;
@@ -93,15 +83,12 @@ static uint32_t g_last_polled_seq = 0;
 static char g_snap_buf[CB_SNAP_BUF_SIZE];
 static size_t g_snap_len = 0;
 
-static void ensure_lua_syms(void) {
-    if (g_lua_syms_probed) {
-        return;
-    }
-    g_lua_syms_probed = 1;
-    g_lua_gettop = (lua_gettop_fn)(uintptr_t)dlsym(RTLD_DEFAULT, "lua_gettop");
-    g_lua_tolstring = (lua_tolstring_fn)(uintptr_t)dlsym(RTLD_DEFAULT, "lua_tolstring");
-    g_lua_pushlstring = (lua_pushlstring_fn)(uintptr_t)dlsym(RTLD_DEFAULT, "lua_pushlstring");
-}
+static char g_rx_buf[CB_SNAP_BUF_SIZE];
+static size_t g_rx_len = 0;
+static size_t g_rx_pos = 0;
+
+static char g_tx_buf[CB_CMD_BUF_SIZE];
+static size_t g_tx_len = 0;
 
 static void init_paths(void) {
     const char *sock = getenv("MPC_EXT_SOCK");
@@ -115,7 +102,6 @@ static void init_paths(void) {
     snprintf(g_sock_path, sizeof(g_sock_path), "%s", sock);
     snprintf(g_snap_path, sizeof(g_snap_path), "%s/akaifire_cb_snap.txt", tmp);
     snprintf(g_snap_tmp_path, sizeof(g_snap_tmp_path), "%s/akaifire_cb_snap.txt.tmp", tmp);
-    snprintf(g_cmd_path, sizeof(g_cmd_path), "%s/akaifire_cb_cmd.txt", tmp);
 }
 
 static int64_t now_ms(void) {
@@ -744,7 +730,6 @@ static void init_cv_locked(void) {
 
 CB_EXPORT int fire_cb_start(void *L) {
     (void)L;
-    ensure_lua_syms();
     pthread_mutex_lock(&g_mu);
     if (g_running) {
         pthread_mutex_unlock(&g_mu);
@@ -758,7 +743,9 @@ CB_EXPORT int fire_cb_start(void *L) {
     g_last_polled_seq = 0;
     g_snap_len = 0;
     g_snap_buf[0] = '\0';
-    unlink(g_cmd_path);
+    g_rx_len = 0;
+    g_rx_pos = 0;
+    g_tx_len = 0;
     if (pthread_create(&g_worker, NULL, worker_main, NULL) == 0) {
         g_running = 1;
     }
@@ -784,74 +771,102 @@ CB_EXPORT int fire_cb_stop(void *L) {
     }
     pthread_mutex_lock(&g_mu);
     queue_clear_locked();
+    g_rx_len = 0;
+    g_rx_pos = 0;
+    g_tx_len = 0;
     pthread_mutex_unlock(&g_mu);
-    unlink(g_cmd_path);
     unlink(g_snap_tmp_path);
     unlink(g_snap_path);
     return 0;
 }
 
-CB_EXPORT int fire_cb_poll(void *L) {
-    ensure_lua_syms();
-    if (!L || !g_lua_pushlstring) {
-        return 0;
-    }
+/*
+ * Zero-symbol C -> Lua snapshot stream.
+ * Call from Lua as:
+ *   if rxBegin(true) then
+ *     repeat
+ *       local ch = rx("0","1","2","3","4","5","6","7","8","9",",",";","-","V")
+ *     until not ch
+ *   end
+ * Returning k in [1..14] yields argument (15 - k); returning 0 yields nil.
+ */
+CB_EXPORT int fire_cb_rx_begin(void *L) {
+    (void)L;
     pthread_mutex_lock(&g_mu);
     if (g_snap_len > 0 && g_snap_seq != g_last_polled_seq) {
         g_last_polled_seq = g_snap_seq;
-        static char copy[CB_SNAP_BUF_SIZE];
-        size_t len = g_snap_len;
-        memcpy(copy, g_snap_buf, len);
-        copy[len] = '\0';
+        memcpy(g_rx_buf, g_snap_buf, g_snap_len);
+        g_rx_len = g_snap_len;
+        g_rx_pos = 0;
         pthread_mutex_unlock(&g_mu);
-        g_lua_pushlstring(L, copy, len);
         return 1;
     }
     pthread_mutex_unlock(&g_mu);
     return 0;
 }
 
-CB_EXPORT int fire_cb_cmd(void *L) {
-    ensure_lua_syms();
-    char local_buf[CB_CMD_BUF_SIZE];
-    const char *cmd = NULL;
-    size_t len = 0;
+CB_EXPORT int fire_cb_rx(void *L) {
+    (void)L;
+    while (g_rx_pos < g_rx_len) {
+        char c = g_rx_buf[g_rx_pos++];
+        if (c >= '0' && c <= '9') {
+            return 14 - (int)(c - '0');
+        }
+        if (c == ',') return 4;
+        if (c == ';') return 3;
+        if (c == '-') return 2;
+        if (c == 'V') return 1;
+    }
+    return 0;
+}
 
-    if (L && g_lua_gettop && g_lua_tolstring && g_lua_gettop(L) >= 1) {
-        cmd = g_lua_tolstring(L, 1, &len);
+/* Zero-symbol Lua -> C command encoder (17 zero-arg, zero-return functions). */
+static void tx_append(char ch) {
+    if (g_tx_len + 1 < sizeof(g_tx_buf)) {
+        g_tx_buf[g_tx_len++] = ch;
     }
-    if (!cmd || len == 0) {
-        int fd = open(g_cmd_path, O_RDONLY);
-        if (fd < 0) {
-            return 0;
-        }
-        size_t total = 0;
-        while (total + 1 < sizeof(local_buf)) {
-            ssize_t n = read(fd, local_buf + total, sizeof(local_buf) - 1 - total);
-            if (n < 0) {
-                if (errno == EINTR) continue;
-                break;
-            }
-            if (n == 0) break;
-            total += (size_t)n;
-        }
-        close(fd);
-        unlink(g_cmd_path);
-        while (total > 0 && (local_buf[total - 1] == '\n' || local_buf[total - 1] == '\r' || local_buf[total - 1] == ' ')) {
-            total--;
-        }
-        local_buf[total] = '\0';
-        cmd = local_buf;
-        len = total;
-    }
+}
 
-    if (cmd && len > 0) {
-        pthread_mutex_lock(&g_mu);
-        if (g_running) {
-            queue_push_locked(cmd, len);
-            pthread_cond_signal(&g_cv);
-        }
-        pthread_mutex_unlock(&g_mu);
+static void tx_reset_with(const char *prefix) {
+    size_t len = strlen(prefix);
+    if (len < sizeof(g_tx_buf)) {
+        memcpy(g_tx_buf, prefix, len);
+        g_tx_len = len;
+    } else {
+        g_tx_len = 0;
     }
+}
+
+#define DEF_TX_DIGIT(d) \
+    CB_EXPORT int fire_cb_t##d(void *L) { (void)L; tx_append((char)('0' + (d))); return 0; }
+
+DEF_TX_DIGIT(0)
+DEF_TX_DIGIT(1)
+DEF_TX_DIGIT(2)
+DEF_TX_DIGIT(3)
+DEF_TX_DIGIT(4)
+DEF_TX_DIGIT(5)
+DEF_TX_DIGIT(6)
+DEF_TX_DIGIT(7)
+DEF_TX_DIGIT(8)
+DEF_TX_DIGIT(9)
+
+CB_EXPORT int fire_cb_tc(void *L) { (void)L; tx_append(','); return 0; }
+CB_EXPORT int fire_cb_ts(void *L) { (void)L; tx_append(';'); return 0; }
+CB_EXPORT int fire_cb_tm(void *L) { (void)L; tx_append('-'); return 0; }
+
+CB_EXPORT int fire_cb_tR(void *L) { (void)L; tx_reset_with("REPLACE"); return 0; }
+CB_EXPORT int fire_cb_tS(void *L) { (void)L; tx_reset_with("SYNC"); return 0; }
+CB_EXPORT int fire_cb_tA(void *L) { (void)L; tx_reset_with("ACTIVE"); return 0; }
+
+CB_EXPORT int fire_cb_tE(void *L) {
+    (void)L;
+    pthread_mutex_lock(&g_mu);
+    if (g_running && g_tx_len > 0) {
+        queue_push_locked(g_tx_buf, g_tx_len);
+        pthread_cond_signal(&g_cv);
+    }
+    g_tx_len = 0;
+    pthread_mutex_unlock(&g_mu);
     return 0;
 }

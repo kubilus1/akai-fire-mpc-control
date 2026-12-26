@@ -24,7 +24,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 
 > **Optional 2-way Clip Bridge sync:** The script works 100% standalone with zero extra installs. If you also run **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (v1.5.0+ supports Gen 1 `3.11.0.12`), copy `native/clipbridge_lua.so` next to `akaiFire.lua` to enable live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.
 
-> **Known MPC 3.11.0 firmware quirk:** On Gen 1 MPC Live, toggling **Unverified Controller Scripts** OFF/ON in Preferences to hot-reload a script can crash MPC 3.11.0 (even with the Fire unplugged and zero `:listen` hooks). After copying an updated script, rebooting—or continuing after MPC's crash recovery (or restarting via Developer Mode SSH `systemctl restart inmusic-mpc`)—loads the new version cleanly.
+> **Known MPC 3.11.0 firmware quirk:** On Gen 1 MPC Live, toggling **Unverified Controller Scripts** OFF/ON in Preferences to hot-reload a script can crash MPC 3.11.0 (even with the Fire unplugged and zero `:listen` hooks). After copying an updated script, rebooting—or continuing after MPC's crash recovery (or restarting via Developer Mode SSH: `systemctl restart acvs`)—loads the new version cleanly.
 
 ## 4 Mode Buttons / 6 Streamlined Modes
 
@@ -58,9 +58,9 @@ Auto-opens MPC's **Step Sequencer** screen on entry, stays locked on **Step Sequ
 - **Row 2 (Always-On Pad Select)**: Uses **zero-flash `fKey4` (`PAD SEL`)** on the active MPC pad bank so the screen never flashes to `Main Mode`, and falls back seamlessly to a fast `Main Mode` hop when picking pads in a different bank (`A–H`). Auditions at the **current velocity set on Row 4** (`ALT` + Row 2 selects silently at `1%`). During `REC`/`OVERDUB` it safely calls `RecordOff()` before selecting and restores `Record()` / `Overdub()` after returning so zero ghost notes are recorded. On Drum tracks, the active white LED follows `currentInstrument.Index`.
 - **Row 3 (Track Select)**: Select Track (`1–16`, auto-following single `RecArm`).
 - **Row 4 (Velocity Bar)**: 16-level **Step Velocity Bar** (`6%–100%`; bright white = active level, blue → green → amber → red gradient below).
-- **`GRID ◄/►`**: Step through MPC Step Sequencer banks **`A–H`** (`CurrentBank`, matching the `< >` arrows next to *Time Div*). **`SHIFT + GRID ◄/►`**: **`BAR -` / `BAR +`** (`fKey2` / `fKey3`).
+- **`GRID ◄/►`**: **`BAR -` / `BAR +`** (`fKey2` / `fKey3`). **`SHIFT + GRID ◄/►`**: Step through MPC Step Sequencer banks **`A–H`** (`CurrentBank`, matching the `< >` arrows next to *Time Div*).
 - **`PAT ▲/▼`**: Prev / Next Row 2 Drum Bank (`A–H`). **`SHIFT + PAT ▲/▼`**: **`PAD -` / `PAD +`** (`fKey5` / `fKey6`).
-- **`SOLO 1–4`**: **`BAR -` / `BAR +` / Toggle Loop / Toggle TC** (`fKey2`/`fKey3` + Loop + TC).
+- **`SOLO 1–4`**: **`STEP <` / `STEP >` / Toggle Loop / Toggle TC** (`STEP < / >` steps banks `A–H` next to *Time Div*).
   - **`SHIFT + SOLO 1–4`**: TC division `1/8`, `1/16`, `1/16T`, `1/32`.
   - **`ALT + SOLO 1–4`**: **`PAD -` / `PAD +` / Undo / Redo** (`fKey5`/`fKey6` + Undo/Redo).
 
@@ -70,26 +70,26 @@ Auto-opens MPC's **Step Sequencer** screen on entry, stays locked on **Step Sequ
 
 Tap **`STEP`** a second time to switch to the **Grid Sequencer**, which writes real, sample-accurate MPC MIDI events directly into **Grid View** and automatically adapts to the selected track type. On non-Drum tracks, **`SHIFT + ALT + STEP`** toggles between the default **Piano-Roll Grid (`MSEQ`)** and the **Chord Sequencer (`PSEQ`)**.
 
-- **On `Drum` tracks (`DSEQ` — 128-Pad, 4-Bar Drum Grid Sequencer)**:
+- **On `Drum` tracks (`DSEQ` — 128-Pad Drum Grid Sequencer, sparse storage up to 256+ bars)**:
   - **Fixed screen-matched order** across all **128 drum pads (`A01–H16`, 32 pages of 4)**: bottom row (`SOLO 4`) = lowest pad (`A01` on `P1`), top row (`SOLO 1`) = highest pad (`A04` on `P1`), matching MPC's on-screen **Grid View** bottom-to-top. Zero `Main Mode` flash.
-  - **`SHIFT` + Pad**: Set that lane's independent polymetric loop length (`1–64`; tap again to return to `AUTO`).
+  - **`SHIFT` + Pad**: Set that lane's independent polymetric loop length (`1–8192`; tap again to return to `AUTO`).
   - **`ALT` + Pad**: Toggle accent velocity (`100%` ↔ `55%`).
   - **Hold Step + 4 Fire Knobs**: Velocity (`5–100%`) · Probability (`10–100%`) · Ratchet (`x1–x8`) · Micro-timing Nudge (`-60..+60` ticks).
   - **Hold Step + Tap MPC Live Pad**: Captures your live MPC pad velocity onto that step (lanes stay in fixed screen order).
   - **`SOLO 1–4`**: Select visible lane (`SHIFT`: clear lane · `ALT`: cycle Euclidean fill `4/5/7/8/11/16` on active bar/length).
-  - **`GRID ◄/►`**: Page left/right across **Bars `1–4`** (`S1–16` … `S49–64`; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`** (or **`SELECT`**): Explicit 4-pad pages (`▲` = higher page, `▼` = lower page: `P1 A01–A04` → `P2 A05–A08` → … → `P32 H13–H16`; `SHIFT`: rotate active lane / adjust length).
+  - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`** (or **`SELECT`**): Explicit 4-pad pages (`▲` = higher page, `▼` = lower page: `P1 A01–A04` → `P2 A05–A08` → … → `P32 H13–H16`; `SHIFT`: rotate active lane / adjust length).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Default: Piano-Roll Grid (`MSEQ`, Middle C start)**:
   - **Fixed screen-matched chromatic order** across **MIDI `0–127` (`C-2..G8`, 32 pages of 4)**, starting at **Middle C (`P16 C3–D#3`, `C3` on the bottom row)**. Color-coded: **`C` roots = Blue**, **sharps = Purple**, **naturals = Teal**.
-  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages **Bars `1–4`** (`SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` or `SELECT` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate / length), `SHIFT + Pad` sets polymetric length (`1–64` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** captures played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
+  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` or `SELECT` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate / length), `SHIFT + Pad` sets polymetric length (`1–8192` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** captures played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Chord Sequencer (`PSEQ`, press `SHIFT + ALT + STEP`)**:
-  - **Row 1**: 16 steps of the active bar (`SHIFT`: loop length `1–64` / `AUTO` · `ALT`: toggle `115%` legato slide).
+  - **Row 1**: 16 steps of the active bar (`SHIFT`: loop length `1–8192` / `AUTO` · `ALT`: toggle `115%` legato slide).
   - **Row 2**: 16 scale-locked degrees (edits held step, or sets brush degree).
   - **Row 3**: Chord & Scale controls (see **Row 3 Pad Key** below).
   - **Row 4**: 16-level Velocity Bar (`6%–100%`).
   - **Hold Row 1 Step + 4 Fire Knobs**: Voicing (`1–8`) · Strum (`0–60` ticks) · Gate (`25–400%`) · Probability (`10–100%`).
   - **Hold Row 1 Step + Tap 1–6 MPC Live Pads**: Stamps arbitrary custom polyphonic chords at played velocity onto that step.
   - **`SOLO 1–4`**: Gate preset (`50/90/115/200%`) / Strum preset (`0/15/30/50t`) / Loop (`SHIFT`: clear) / Mutate (`SHIFT`: rotate +1).
-  - **`GRID ◄/►`**: Page left/right across **Bars `1–4`** (`S1–16` … `S49–64`; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Octave (`SHIFT`: root semitone).
+  - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Octave (`SHIFT`: root semitone).
 
 **`PSEQ` Row 3 Pad Key (left → right, pads 1–16):**
 
@@ -106,15 +106,67 @@ Tap **`STEP`** a second time to switch to the **Grid Sequencer**, which writes r
 
 ## Optional: 2-Way Clip Bridge Sync (`DSEQ*` / `MSEQ*` / `PSEQ*`)
 
-`akaiFire.lua` runs cleanly without any native libraries. If you also want Grid Sequencer to **read and edit pre-existing notes recorded on the MPC**, it includes optional asynchronous support for **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (protocol v2, verified on Gen 1 MPC OS `3.11.0.12`):
+`akaiFire.lua` runs cleanly without any native libraries. If you also want Grid Sequencer to **read and edit pre-existing notes recorded on the MPC**, it includes optional asynchronous support for **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (protocol v2, verified on Gen 1 MPC OS `3.11.0.12`).
 
-1. Install `mpc-clip-bridge` on your MPC (requires Developer Mode SSH; unofficial `LD_PRELOAD` addin with GNU Build ID safety checks and kill switches).
-2. Copy `native/clipbridge_lua.so` (ARMv7 hard-float) into the **same folder** as `akaiFire.lua` and `akaiFire.ini`.
-3. On load, `akaiFire.lua` automatically detects `clipbridge_lua.so`, connects asynchronously over `/run/mpc-ext.sock` on a background thread (never blocking MPC's UI/audio thread), and displays **`DSEQ*` / `MSEQ*` / `PSEQ*`** on the OLED when synced.
+### Step 1 — Install `mpc-clip-bridge` on your MPC Live (Gen 1 ARMv7)
 
-If either `clipbridge_lua.so` or `mpc-clip-bridge` is missing, the script silently falls back to standard pure-Lua mode with zero errors or overhead.
+This upstream addin creates `/run/mpc-ext.sock` inside MPC:
 
-To rebuild the helper libraries from source:
+1. On your MPC Live, enable **Preferences → Enhancements → Developer Mode** (starts SSH as `root`; check the MPC's IP in Wi-Fi/Ethernet settings).
+2. Download the **Gen 1 ARMv7** archive (`MPC-Clip-Bridge-1.5.0-mpc-armv7.zip`) from [mpc-clip-bridge v1.5.0](https://github.com/stampman3000-jpg/mpc-clip-bridge/releases/tag/v1.5.0) and unzip it on your computer.
+3. Copy and install it over SSH:
+   ```bash
+   scp -r MPC-Clip-Bridge-1.5.0 root@<mpc-ip>:/tmp/
+   ssh -t root@<mpc-ip> "sh /tmp/MPC-Clip-Bridge-1.5.0/install.sh"
+   ```
+4. Verify it responds (`ready=1` once a project is open):
+   ```bash
+   ssh root@<mpc-ip> "/data/mpc-addins/clip-bridge/mpc-clip-ctl hello"
+   ```
+
+### Step 2 — Copy `native/clipbridge_lua.so` next to `akaiFire.lua`
+
+No installer or config is needed for `clipbridge_lua.so`—`akaiFire.lua` automatically looks for it in **its own exact folder** at load time:
+
+```bash
+# Copy all three files into the same Devices folder on MPC internal storage
+# (adjust the destination path to match where your akaiFire.ini & akaiFire.lua live)
+scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so \
+    "root@<mpc-ip>:/sdcard/MPC Documents/Devices/"
+```
+
+*(Or copy `native/clipbridge_lua.so` over USB / Controller Mode into the same folder where you already keep `akaiFire.ini` and `akaiFire.lua`.)*
+
+Then restart the MPC app cleanly over SSH (avoids the Preferences-toggle crash):
+
+```bash
+ssh root@<mpc-ip> "systemctl restart acvs"
+```
+
+### How to verify
+
+- Open a project and enter Red **Grid Sequencer** (`STEP` toggle).
+- The Fire OLED briefly displays **`CLIP BRIDGE ON`** and appends **`*`** to the mode label (**`DSEQ*`**, **`MSEQ*`**, or **`PSEQ*`**).
+- Pre-existing notes in the selected clip/sequence light up immediately on the 16×4 grid.
+- If either `clipbridge_lua.so` or `mpc-clip-bridge` is missing, `akaiFire.lua` silently falls back to standard pure-Lua mode with zero errors or overhead.
+
+### Notes, live logs & rollback
+
+- **Cold reboot behavior:** `/run` is tmpfs, so `mpc-clip-bridge` stops loading after a full power-off unless you re-run its `install.sh` (or install OpenMPC's *Addin Restore*). When absent, `akaiFire.lua` simply drops the `*` and keeps running in pure-Lua mode.
+- **MPC OS updates:** Re-run `mpc-clip-bridge`'s `install.sh` after any firmware update (it checks the binary's GNU Build ID before hooking).
+- **Live Lua logs over SSH:**
+  ```bash
+  ssh root@<mpc-ip> "journalctl -f -t az01-launch-MPC"
+  ```
+- **Temporary kill switch / uninstall:**
+  ```bash
+  # Disable temporarily without uninstalling:
+  ssh root@<mpc-ip> "touch /data/mpc-addins/clip-bridge/disabled && systemctl restart acvs"
+  # Full uninstall:
+  ssh -t root@<mpc-ip> "sh /data/mpc-addins/clip-bridge/uninstall.sh"
+  ```
+
+### Rebuilding `clipbridge_lua.so` from source
 
 ```bash
 bash native/build.sh host && python3 native/test_bridge.py   # Host mock-socket test
