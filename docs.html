@@ -1973,13 +1973,23 @@ python3 tools/validate_script.py</pre>
           <div class="step-card">
             <span class="step-num">3</span>
             <h3>Enable Unverified Scripts</h3>
-            <p class="muted" style="margin:0; font-size:0.84rem;">On your MPC, open <strong>Preferences &rarr; MIDI/Sync</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
+            <p class="muted" style="margin:0; font-size:0.84rem;">On your MPC, open <strong>Preferences &rarr; Enhancements</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
           </div>
 
           <div class="step-card warning">
-            <span class="step-num">!</span>
-            <h3>Safe Reload Warning</h3>
-            <p style="margin:0; font-size:0.84rem; color: var(--text);">Toggling Unverified Controller Scripts in Preferences can crash Gen 1 MPC 3.11.0. Reboot after copying &mdash; or restart cleanly via Developer Mode SSH: <code>systemctl restart acvs</code>.</p>
+            <div class="step-head">
+              <span class="step-num">!</span>
+              <h3>Safe Hot-Reload Sequence</h3>
+            </div>
+            <p style="margin:0 0 6px; font-size:0.84rem; color: var(--text);">Toggling Unverified Scripts too quickly can crash Gen 1 MPC 3.11.0. To reload without rebooting:</p>
+            <ol style="margin:0 0 6px; padding-left:18px; font-size:0.82rem; color: var(--text); line-height:1.45;">
+              <li>Press <strong><code>MENU</code></strong> &rarr; <strong>Preferences &rarr; Enhancements</strong>.</li>
+              <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>OFF</strong>.</li>
+              <li><strong>Wait (~10 s) until the Fire OLED goes blank.</strong></li>
+              <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
+              <li>Immediately press <strong><code>MAIN</code></strong> as your very next action.</li>
+            </ol>
+            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>.</p>
           </div>
         </div>
 

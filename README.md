@@ -23,12 +23,19 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 ## Installation & Safe Reloading
 
 1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC.
-2. On your MPC, open **Preferences → MIDI/Sync** and enable **Unverified Controller Scripts**.
+2. On your MPC, open **Preferences → Enhancements** and enable **Unverified Controller Scripts**.
 3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V18`** on load.
 
 > **Optional 2-way Clip Bridge sync:** The script works 100% standalone with zero extra installs. If you also run **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (v1.5.0+ supports Gen 1 `3.11.0.12`), copy `native/clipbridge_lua.so` next to `akaiFire.lua` to enable live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.
 
-> **Known MPC 3.11.0 firmware quirk:** On Gen 1 MPC Live, toggling **Unverified Controller Scripts** OFF/ON in Preferences to hot-reload a script can crash MPC 3.11.0 (even with the Fire unplugged and zero `:listen` hooks). After copying an updated script, rebooting—or continuing after MPC's crash recovery (or restarting via Developer Mode SSH: `systemctl restart acvs`)—loads the new version cleanly.
+> **Known MPC 3.11.0 firmware quirk (Hot-Reload Workaround):** Toggling **Unverified Controller Scripts** OFF/ON in Preferences can crash MPC 3.11.0 if done too quickly or left in Preferences. To hot-reload reliably **without rebooting** (tested on Gen 1 MPC Live):
+> 1. Press **`MENU`** on the MPC and open **Preferences → Enhancements**.
+> 2. Toggle **Unverified Controller Scripts** **OFF**.
+> 3. **Wait (~10 s) until the Akai Fire OLED screen goes blank** (ensures teardown completes).
+> 4. Toggle **Unverified Controller Scripts** **ON**.
+> 5. Immediately press **`MAIN`** on the MPC as your very next action.
+>
+> Both waiting for the blank Fire screen and returning straight to **`MAIN`** first appear critical. Rebooting, continuing after MPC's crash recovery, or restarting via Developer Mode SSH (`systemctl restart acvs`) also load updated scripts cleanly.
 
 ## 4 Mode Buttons / 6 Streamlined Modes
 
