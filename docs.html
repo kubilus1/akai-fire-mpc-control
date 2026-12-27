@@ -1468,7 +1468,7 @@
             <ul class="card-bullets">
               <li><strong>Pads &amp; Polymeter:</strong> Lanes always stay in MPC Grid View order (lowest pad bottom, highest pad top). Tap to toggle a step (zero <em>Main Mode</em> flash). <kbd>SHIFT</kbd>+pad sets that lane&rsquo;s loop length (<code>1&ndash;64</code> / <code>AUTO</code>). <kbd>ALT</kbd>+pad toggles accent (<code>100%</code> / <code>55%</code>).</li>
               <li><strong>Hold Step + 4 Fire Knobs:</strong> Knob 1 <strong>Velocity</strong> (<code>5&ndash;100%</code>) &middot; Knob 2 <strong>Probability</strong> (<code>10&ndash;100%</code>) &middot; Knob 3 <strong>Ratchet</strong> (<code>x1&ndash;x8</code>) &middot; Knob 4 <strong>Nudge</strong> (<code>&minus;60..+60</code> ticks). Tap an <strong>MPC Live pad</strong> while holding a step to capture its velocity without reordering lanes.</li>
-              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: resolution <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> jumps explicit 4-pad pages (<code>▲</code> higher, <code>▼</code> lower: <code>P1 A01&ndash;A04</code> &rarr; <code>P32 H13&ndash;H16</code>; <kbd>SHIFT</kbd>+<kbd>PAT</kbd> rotates lane, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd> sets length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear &amp; <code>AUTO</code>; <kbd>ALT</kbd>: cycle Euclidean fill <code>4/5/7/8/11/16</code>).</li>
+              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: resolution <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> jumps explicit 4-pad pages (<code>▲</code> higher, <code>▼</code> lower: <code>P1 A01&ndash;A04</code> &rarr; <code>P32 H13&ndash;H16</code>; <kbd>SHIFT</kbd>+<kbd>PAT</kbd> rotates lane, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd> sets length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear &amp; <code>AUTO</code>; <kbd>ALT</kbd>: cycle Euclidean fill <code>4/5/7/8/11/16</code>).</li>
               <li><strong>Note ownership:</strong> MPC 3.11&rsquo;s <code>events</code> API can only edit/delete notes created by <code>DSEQ</code>/<code>MSEQ</code>/<code>PSEQ</code> (use Orange <strong>STEP</strong> for pre-existing notes).</li>
             </ul>
           </article>
@@ -1490,7 +1490,7 @@
             <ul class="card-bullets">
               <li><strong>Pads &amp; Legato:</strong> Tap to toggle a note (full multi-row polyphony). <kbd>SHIFT</kbd>+pad sets loop length (<code>1&ndash;64</code> / <code>AUTO</code>). <kbd>ALT</kbd>+pad toggles <code>115%</code> legato slide (amber tint).</li>
               <li><strong>Hold Step + 4 Fire Knobs:</strong> Knob 1 <strong>Velocity</strong> (<code>5&ndash;100%</code>) &middot; Knob 2 <strong>Probability</strong> (<code>10&ndash;100%</code>) &middot; Knob 3 <strong>Gate</strong> (<code>25&ndash;400%</code>) &middot; Knob 4 <strong>Nudge</strong> (<code>&minus;60..+60</code> ticks). Tap an <strong>MPC Live pad</strong> while holding a step to capture velocity.</li>
-              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> or <kbd>SELECT</kbd> pages 4 chromatic notes (<code>▲</code> higher, <code>▼</code> lower; <kbd>SHIFT</kbd>+<kbd>PAT</kbd>: rotate, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd>: length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear; <kbd>ALT</kbd>: Euclidean fill).</li>
+              <li><strong>Navigation &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars / 8,192 steps</strong>, sparse storage; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> pages 4 chromatic notes (<code>▲</code> higher, <code>▼</code> lower; <kbd>SHIFT</kbd>+<kbd>PAT</kbd>: rotate, <kbd>SHIFT</kbd>+<kbd>SELECT</kbd>: length). <kbd>SOLO 1&ndash;4</kbd> selects lane (<kbd>SHIFT</kbd>: clear; <kbd>ALT</kbd>: Euclidean fill).</li>
             </ul>
           </article>
 
@@ -1531,7 +1531,7 @@
             <ul class="card-bullets">
               <li><strong>Row 1 (Steps) &amp; Row 2 (Degrees):</strong> <kbd>SHIFT</kbd>+Row 1 sets loop length (<code>1&ndash;64</code> / <code>AUTO</code>); <kbd>ALT</kbd>+Row 1 toggles <code>115%</code> legato slide (amber). Teal steps = scale chord, cyan = custom MPC-captured chord. Row 2 picks scale degree (blue = root/octave).</li>
               <li><strong>Hold Row 1 Step + Knobs / MPC Pads:</strong> Knobs = <strong>Voicing (<code>1&ndash;8</code>) · Strum (<code>0&ndash;60</code>t) · Gate (<code>25&ndash;400%</code>) · Prob (<code>10&ndash;100%</code>)</strong>. Tap <strong>1&ndash;6 MPC Live pads</strong> while holding a step to stamp any custom polyphonic chord at played velocity.</li>
-              <li><strong>Nav &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars</strong>; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> shifts Octave (<kbd>SHIFT</kbd>: transpose Root). <kbd>SELECT</kbd> cycles Scale (<kbd>SHIFT</kbd>: Root). <kbd>SOLO 1&ndash;4</kbd>: Gate (<code>50/90/115/200%</code>) / Strum (<code>0/15/30/50t</code>) / Loop (<kbd>SHIFT</kbd>: clear all steps) / Mutate (<kbd>SHIFT</kbd>: rotate +1).</li>
+              <li><strong>Nav &amp; Side Buttons:</strong> <kbd>GRID ◄/►</kbd> pages across the full clip/sequence length (up to <strong>256+ bars</strong>; <kbd>SHIFT</kbd>: <code>1/8 · 1/16 · 1/32</code>). <kbd>PAT ▲/▼</kbd> shifts Octave (<kbd>SHIFT</kbd>: transpose Root). Row 3 <code>SC</code> cycles Scale (<kbd>SHIFT</kbd>+<kbd>SELECT</kbd>: Root). <kbd>SOLO 1&ndash;4</kbd>: Gate (<code>50/90/115/200%</code>) / Strum (<code>0/15/30/50t</code>) / Loop (<kbd>SHIFT</kbd>: clear all steps) / Mutate (<kbd>SHIFT</kbd>: rotate +1).</li>
             </ul>
             <div class="callout-note callout-blue">
               <strong>Optional 2-Way Clip Bridge Sync (<code>DSEQ*</code> / <code>MSEQ*</code> / <code>PSEQ*</code>):</strong> Works 100% standalone in pure Lua. If you also run <code>mpc-clip-bridge</code> (v1.5.0+, Gen 1 <code>3.11.0.12</code>) and place <code>native/clipbridge_lua.so</code> next to <code>akaiFire.lua</code>, Grid Sequencer reads &amp; edits pre-existing MPC notes live over <code>/run/mpc-ext.sock</code> on a background thread.
@@ -1565,7 +1565,7 @@
 
             <ul class="card-bullets">
               <li><strong>Instant 64-pad reach:</strong> Play four full 4&times;4 MPC banks simultaneously without bank-switching mid-groove.</li>
-              <li><strong>Fast bank swaps:</strong> <kbd>PAT ▲/▼</kbd> toggles <code>A&ndash;D &harr; E&ndash;H</code>. <kbd>GRID ◄/►</kbd> or <kbd>SELECT</kbd> steps bank-by-bank through <code>A&ndash;H</code>.</li>
+              <li><strong>Fast bank swaps:</strong> <kbd>PAT ▲/▼</kbd> toggles <code>A&ndash;D &harr; E&ndash;H</code>. <kbd>GRID ◄/►</kbd> steps bank-by-bank through <code>A&ndash;H</code>.</li>
               <li><strong>Pad colours mirrored live:</strong> Reads <code>pads.virtual[0..127].Colour</code> so your MPC kit colours stay in sync on the Fire.</li>
             </ul>
           </article>
@@ -1837,7 +1837,7 @@
               </tr>
               <tr>
                 <td><kbd class="key-orange">DRUM</kbd></td>
-                <td>64-Pad Virtual Pads</td>
+                <td>64-Pad Virtual Pads (2nd tap: Main Mode)</td>
                 <td>Pad Mixer</td>
                 <td>Pad Mute</td>
                 <td>&mdash;</td>
@@ -1919,10 +1919,10 @@
           <div class="cap-card">
             <div class="cap-header"><span class="cap-btn">SELECT</span><strong>Encoder Turn</strong></div>
             <div class="cap-list">
-              <div class="cap-row"><span>Clip / Track</span><span>Prev / Next Track (SHIFT: Scenes)</span></div>
-              <div class="cap-row"><span>Step Seq</span><span>Drum Bank A&ndash;H (SHIFT: Step Bank)</span></div>
-              <div class="cap-row"><span>Drum</span><span>Prev / Next Bank (SHIFT: A&ndash;D/E&ndash;H)</span></div>
-              <div class="cap-row"><span>Note</span><span>Octave &plusmn;12 (SHIFT: &plusmn;1)</span></div>
+              <div class="cap-row"><span>Every Mode</span><span>Prev / Next Track (fast jump)</span></div>
+              <div class="cap-row"><span>SHIFT (Clip/Step)</span><span>Scenes / Step Bank A&ndash;H</span></div>
+              <div class="cap-row"><span>SHIFT (Grid/Chord)</span><span>Lane Len / Scale Root</span></div>
+              <div class="cap-row"><span>SHIFT (Drum/Note)</span><span>A&ndash;D&harr;E&ndash;H / Semitone &plusmn;1</span></div>
               <div class="cap-row"><span>ALT / Popup</span><span>MPC Data Dial</span></div>
             </div>
           </div>
@@ -2355,7 +2355,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         if (part === 'select') return {
           title: 'SELECT Encoder & Push',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Prev / Next Track · Push: Data Dial Press.' : (m === 'step' ? 'Drum Bank A-H · Push: Data Dial Press.' : (m === 'dseq' ? 'Page 4-pad groups P1..P32 (A01-H16) · Push: Data Dial Press.' : (m === 'mseq' ? 'Page 4 chromatic notes P1..P32 (starts at C3) · Push: Data Dial Press.' : (m === 'pseq' ? 'Cycle Scale Type (Minor..Chrom) · Push: Data Dial Press.' : (m === 'drum' ? 'Prev / Next Pad Bank · Push: Data Dial Press.' : 'Octave ±12 · Push: Data Dial Press.'))))),
+          tap: 'Prev / Next Track (all modes) · Push: Data Dial Press.',
           shift: m === 'clip' || m === 'track' ? 'Scroll Scenes · Push: Tap Tempo.' : (m === 'step' ? 'Step Bank < > (A-H) · Push: Tap Tempo.' : ((m === 'dseq' || m === 'mseq') ? 'Adjust lane length (AUTO or 1-64) · Push: Tap Tempo.' : (m === 'pseq' ? 'Cycle Scale Root (C-B) · Push: Tap Tempo.' : (m === 'drum' ? 'Toggle A-D / E-H · Push: Tap Tempo.' : 'Semitone ±1 · Push: Tap Tempo.')))),
           alt: 'Acts as MPC Data Dial · Push: Jump to Clip Matrix.',
           hold: 'Hold PAT/SONG + Turn: adjust BPM (±1.0, with SHIFT: ±0.1).'
@@ -2411,7 +2411,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         if (part === 'mode_drum') return {
           title: 'DRUM Mode Button',
           sub: '64-Pad Direct Virtual Pads',
-          tap: 'Enters 64-pad drum mode (A-D or E-H).',
+          tap: 'Enters 64-pad drum mode (A-D or E-H); 2nd tap jumps to Main Mode (closes dismissible popups).',
           shift: 'Jumps MPC screen to Pad Mixer.',
           alt: 'Jumps MPC screen to Pad Mute.',
           hold: 'Mirrors live MPC kit pad colours.'
@@ -2421,7 +2421,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
           sub: 'Orange = Isomorphic 4ths · Red = Stacked Piano',
           tap: 'Enters Note mode; tap again to toggle 4ths <-> Piano.',
           shift: 'Jumps MPC screen to Track Edit.',
-          alt: 'Jumps MPC screen to Pad Perform.',
+          alt: 'Toggles Pad Perform popup open / closed.',
           hold: 'Both layouts start at A01 (lowest register).'
         };
         if (part === 'shift') return {
@@ -2575,7 +2575,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         if (m === 'dseq') return {
           title: '64-Pad Matrix · Drum Grid Sequencer',
           sub: 'Grid Sequencer on Drum tracks (Red STEP)',
-          tap: 'Fixed screen order A01-H16 (bottom→top) across 4 bars (GRID ◄/►: Bars 1-4; PAT ▲/▼ or SELECT: Pages P1-P32).',
+          tap: 'Fixed screen order A01-H16 (bottom→top) across 4 bars (GRID ◄/►: Bars 1-4; PAT ▲/▼: Pages P1-P32).',
           shift: 'Sets per-lane polymetric loop length (1-64 / AUTO).',
           alt: 'Toggles step accent velocity (100% / 55%).',
           hold: 'Knobs = Vel · Prob · Ratchet · Nudge; tap MPC Live pad to capture velocity.'

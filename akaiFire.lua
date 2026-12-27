@@ -209,6 +209,20 @@ C.CB_POLL_IDLE_MS = 1500;
 C.CB_CMD_TIMEOUT_MS = 2000;
 C.OLED_HEIGHT = 64;
 
+-- Modal/save/export popups that Fire navigation must never auto-dismiss
+C.BLOCKING_POPUPS = {
+    ["Preferences"] = true,
+    ["Save"] = true,
+    ["Progress"] = true,
+    ["MPC Question"] = true,
+    ["MPC Dialogue"] = true,
+    ["Audio Mixdown Export"] = true,
+    ["Save Drum Pads as Stems"] = true,
+    ["Audio Clip Export"] = true,
+    ["MIDI Clip Export"] = true,
+    ["All Clips Export"] = true,
+};
+
 -- Mixer & Tempo tuning
 C.MIXER_STEP_COARSE = 0.02;
 C.MIXER_STEP_FINE = 0.004;
@@ -426,6 +440,22 @@ end
 
 function F.isPreferencesOpen()
     return mpc.engineMode.CurrentPopup.value == "Preferences";
+end
+
+function F.isBlockingPopup()
+    local popup = mpc.engineMode.CurrentPopup.value;
+    return popup ~= nil and C.BLOCKING_POPUPS[popup] == true;
+end
+
+function F.closeDismissiblePopup()
+    if not F.isPopupOpen() then
+        return true;
+    end
+    if F.isBlockingPopup() then
+        return false;
+    end
+    pcall(mpc.ui.popups.CloseCurrentPopup);
+    return true;
 end
 
 function F.padNoteToCoords(note)
@@ -2335,8 +2365,16 @@ end
 
 function F.safeRequestMode(modeName)
     if F.isPopupOpen() then
-        F.showNotify("CLOSE POPUP FIRST");
-        return;
+        if F.isBlockingPopup() then
+            F.showNotify("CLOSE POPUP FIRST");
+            return;
+        end
+        local curPopup = mpc.engineMode.CurrentPopup.value;
+        pcall(mpc.ui.popups.CloseCurrentPopup);
+        if curPopup == modeName then
+            F.showNotify("CLOSED " .. modeName);
+            return;
+        end
     end
     mpc.engineMode.RequestModeChange(modeName);
     F.showNotify(modeName);
@@ -2389,7 +2427,7 @@ function F.setPadMode(newMode)
     end
 
     if newMode == C.MODE_CLIP then
-        if not F.isPopupOpen() and curEngineMode ~= "Clip Matrix" then
+        if F.closeDismissiblePopup() and curEngineMode ~= "Clip Matrix" then
             mpc.engineMode.RequestModeChange("Clip Matrix");
         end
     elseif newMode == C.MODE_STEP then
@@ -2400,7 +2438,7 @@ function F.setPadMode(newMode)
             and curEngineMode ~= "" then
             S.modeBeforeStep = curEngineMode;
         end
-        if not F.isPopupOpen() and curEngineMode ~= "Step Sequencer" then
+        if F.closeDismissiblePopup() and curEngineMode ~= "Step Sequencer" then
             mpc.engineMode.RequestModeChange("Step Sequencer");
         end
         local lane = F.getCurrentDrumLane();
@@ -2416,7 +2454,7 @@ function F.setPadMode(newMode)
             and curEngineMode ~= "" then
             S.modeBeforeStep = curEngineMode;
         end
-        if not F.isPopupOpen() and curEngineMode ~= "Grid View" then
+        if F.closeDismissiblePopup() and curEngineMode ~= "Grid View" then
             mpc.engineMode.RequestModeChange("Grid View");
         end
         if S.cbLib ~= nil then
@@ -4520,7 +4558,7 @@ function F.handleModeButton(note)
 
     if note == C.NOTE_PERFORM then
         if S.padMode == C.MODE_CLIP then
-            if mpc.engineMode.CurrentMode.value ~= "Clip Matrix" then
+            if F.isPopupOpen() or mpc.engineMode.CurrentMode.value ~= "Clip Matrix" then
                 F.safeRequestMode("Clip Matrix");
             else
                 F.setPadMode(C.MODE_TRACK);
@@ -4539,7 +4577,11 @@ function F.handleModeButton(note)
             F.setPadMode(S.lastStepMode);
         end
     elseif note == C.NOTE_DRUM then
-        F.setPadMode(C.MODE_DRUM);
+        if S.padMode == C.MODE_DRUM then
+            F.safeRequestMode("Main Mode");
+        else
+            F.setPadMode(C.MODE_DRUM);
+        end
     elseif note == C.NOTE_NOTE then
         if S.padMode == C.MODE_NOTE_4TH then
             F.setPadMode(C.MODE_NOTE_PIANO);
@@ -4635,7 +4677,7 @@ function F.handleBrowserButton()
     elseif S.shiftHeld then
         F.safeRequestMode("Sounds");
     else
-        if F.isPopupOpen() then
+        if not F.closeDismissiblePopup() then
             F.showNotify("CLOSE POPUP FIRST");
             return;
         end
@@ -5191,93 +5233,66 @@ function F.handleSelectEncoder(rawValue)
         return;
     end
 
+    if not S.shiftHeld then
+        -- Global fast-coalesced track select across all modes
+        local now = akaiFire.timer.Now();
+        if S.pendingTrackDelta == 0
+            and (S.lastTrackScrollTime == 0 or F.elapsedMs(S.lastTrackScrollTime) >= C.TRACK_SCROLL_COALESCE_MS) then
+            S.lastTrackScrollTime = now;
+            F.stepTrackByDelta(delta);
+        else
+            S.pendingTrackDelta = S.pendingTrackDelta + delta;
+            S.lastTrackScrollTime = now;
+            return;
+        end
+        S.oledDirty = true;
+        return;
+    end
+
     if S.padMode == C.MODE_CLIP or S.padMode == C.MODE_TRACK then
-        if S.shiftHeld then
-            local ap = F.getActiveAperture();
-            if delta > 0 then
-                ap.MoveDown(delta);
-            else
-                ap.MoveUp(-delta);
-            end
-            if not S.apertureFollowsTUI then
-                F.syncTuiVerticalToFire();
-            end
-            F.refreshNavLEDs();
-            F.refreshPadGrid();
+        local ap = F.getActiveAperture();
+        if delta > 0 then
+            ap.MoveDown(delta);
         else
-            local now = akaiFire.timer.Now();
-            if S.pendingTrackDelta == 0
-                and (S.lastTrackScrollTime == 0 or F.elapsedMs(S.lastTrackScrollTime) >= C.TRACK_SCROLL_COALESCE_MS) then
-                S.lastTrackScrollTime = now;
-                F.stepTrackByDelta(delta);
-            else
-                S.pendingTrackDelta = S.pendingTrackDelta + delta;
-                S.lastTrackScrollTime = now;
-                return;
-            end
+            ap.MoveUp(-delta);
         end
+        if not S.apertureFollowsTUI then
+            F.syncTuiVerticalToFire();
+        end
+        F.refreshNavLEDs();
+        F.refreshPadGrid();
     elseif S.padMode == C.MODE_STEP then
-        if S.shiftHeld then
-            F.stepNativeBank(delta);
-        else
-            S.nativeStepBank = F.clamp(S.nativeStepBank + delta, 0, 7);
-            F.showNotify("DRUM BANK " .. C.BANK_NAMES[S.nativeStepBank + 1]);
-        end
+        F.stepNativeBank(delta);
         F.refreshNavLEDs();
         F.refreshStepPads();
     elseif S.padMode == C.MODE_SEQ then
         local pat = F.getSeqPattern();
         if not F.isChordSeqActive() then
             local grid, isDrum = F.getActiveGridState(pat);
-            if S.shiftHeld then
-                local lane = F.getGridLane(grid, grid.activeLane);
-                lane.length = F.clamp(lane.length + delta, 0, C.SEQ_MAX_STEPS);
-                F.syncGridLaneEvents(pat, grid.activeLane);
-                F.showNotify(string.format("%s LEN %s",
-                    F.getGridLaneLabel(isDrum, grid.activeLane), (lane.length > 0) and tostring(lane.length) or "AUTO"));
-            else
-                F.setGridLanePage(grid, isDrum, grid.lanePage + delta);
-            end
+            local lane = F.getGridLane(grid, grid.activeLane);
+            lane.length = F.clamp(lane.length + delta, 0, C.SEQ_MAX_STEPS);
+            F.syncGridLaneEvents(pat, grid.activeLane);
+            F.showNotify(string.format("%s LEN %s",
+                F.getGridLaneLabel(isDrum, grid.activeLane), (lane.length > 0) and tostring(lane.length) or "AUTO"));
         else
             local p = pat.poly;
-            if S.shiftHeld then
-                p.rootPc = (p.rootPc + delta) % 12;
-                F.syncPolyEvents(pat);
-                F.showNotify("ROOT " .. C.NOTE_NAMES[p.rootPc + 1]);
-            else
-                p.scaleIdx = ((p.scaleIdx - 1 + delta) % #C.SEQ_SCALES) + 1;
-                F.syncPolyEvents(pat);
-                F.showNotify("SCALE " .. C.SEQ_SCALES[p.scaleIdx].name);
-            end
+            p.rootPc = (p.rootPc + delta) % 12;
+            F.syncPolyEvents(pat);
+            F.showNotify("ROOT " .. C.NOTE_NAMES[p.rootPc + 1]);
         end
         F.refreshRowLEDs();
         F.refreshNavLEDs();
         F.refreshSeqPads();
     elseif S.padMode == C.MODE_DRUM then
-        if S.shiftHeld then
-            S.drumBankGroup = (S.drumBankGroup == 0) and 1 or 0;
-            F.applyPadMappings();
-            local firstBank = S.drumBankGroup * 4 + 1;
-            F.showNotify(string.format("DRUMS %s-%s", C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
-        else
-            local curBank = mpc.controlSurface.pads.CurrentBank.value;
-            local newBank = F.clamp(curBank + delta, 0, 7);
-            if newBank ~= curBank then
-                mpc.controlSurface.pads.CurrentBank.value = newBank;
-                local newGroup = newBank // 4;
-                if newGroup ~= S.drumBankGroup then
-                    S.drumBankGroup = newGroup;
-                    F.applyPadMappings();
-                end
-                F.showNotify("PAD BANK " .. C.BANK_NAMES[newBank + 1]);
-            end
-        end
+        S.drumBankGroup = (S.drumBankGroup == 0) and 1 or 0;
+        F.applyPadMappings();
+        local firstBank = S.drumBankGroup * 4 + 1;
+        F.showNotify(string.format("DRUMS %s-%s", C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
         F.refreshRowLEDs();
         F.refreshNavLEDs();
         F.refreshDrumPads();
     elseif F.isNoteMode() then
-        local step = S.shiftHeld and 1 or 12;
-        local newBase = F.clamp(S.noteBaseOffset + delta * step, 0, F.getMaxNoteBase());
+        local newBase = F.clamp(S.noteBaseOffset + delta, 0, F.getMaxNoteBase());
         if newBase ~= S.noteBaseOffset then
             S.noteBaseOffset = newBase;
             F.applyPadMappings();

@@ -179,6 +179,7 @@ ALLOWED_MPC_MEMBERS = {
     "commandManager.Redo",
     "features.UseClipWorkflow",
     "ui.ShowTUIFeedback",
+    "ui.popups.CloseCurrentPopup",
     "clipMatrixAperture.OriginX",
     "clipMatrixAperture.OriginY",
     "clipMatrixAperture.CanMoveLeft",

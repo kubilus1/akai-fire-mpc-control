@@ -43,7 +43,7 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 | --- | --- | --- | --- |
 | **PERFORM** | Toggle **Clip Matrix** (Orange) ↔ **Track Control** (Red) | Toggle Normal ↔ Master Matrix | Arrange |
 | **STEP** | Toggle **Step Sequencer** (Orange) ↔ **Grid Sequencer `DSEQ` / `MSEQ`** (Red; **`SHIFT+ALT+STEP`**: Chord `PSEQ`) | Grid View | Track Mute |
-| **DRUM** | **64-Pad Virtual Pads** (Orange) | Pad Mixer | Pad Mute |
+| **DRUM** | **64-Pad Virtual Pads** (Orange; 2nd tap: **Main Mode**) | Pad Mixer | Pad Mute |
 | **NOTE** | Toggle **Isomorphic 4ths** (Orange) ↔ **2-Octave Piano** (Red) | Track Edit | Pad Perform |
 
 ### PERFORM — Clip Matrix (Orange) & Track Control (Red)
@@ -88,10 +88,10 @@ Tap **`STEP`** a second time to switch to the **Grid Sequencer**, which writes r
   - **Hold Step + 4 Fire Knobs**: Velocity (`5–100%`) · Probability (`10–100%`) · Ratchet (`x1–x8`) · Micro-timing Nudge (`-60..+60` ticks).
   - **Hold Step + Tap MPC Live Pad**: Captures your live MPC pad velocity onto that step (lanes stay in fixed screen order).
   - **`SOLO 1–4`**: Select visible lane (`SHIFT`: clear lane · `ALT`: cycle Euclidean fill `4/5/7/8/11/16` on active bar/length).
-  - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`** (or **`SELECT`**): Explicit 4-pad pages (`▲` = higher page, `▼` = lower page: `P1 A01–A04` → `P2 A05–A08` → … → `P32 H13–H16`; `SHIFT`: rotate active lane / adjust length).
+  - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Explicit 4-pad pages (`▲` = higher page, `▼` = lower page: `P1 A01–A04` → `P2 A05–A08` → … → `P32 H13–H16`; `SHIFT`: rotate active lane; `SHIFT + SELECT`: lane length).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Default: Piano-Roll Grid (`MSEQ`, Middle C start)**:
   - **Fixed screen-matched chromatic order** across **MIDI `0–127` (`C-2..G8`, 32 pages of 4)**, starting at **Middle C (`P16 C3–D#3`, `C3` on the bottom row)**. Color-coded: **`C` roots = Blue**, **sharps = Purple**, **naturals = Teal**.
-  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` or `SELECT` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate / length), `SHIFT + Pad` sets polymetric length (`1–8192` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** captures played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
+  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate; `SHIFT + SELECT`: length), `SHIFT + Pad` sets polymetric length (`1–8192` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** captures played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Chord Sequencer (`PSEQ`, press `SHIFT + ALT + STEP`)**:
   - **Row 1**: 16 steps of the active bar (`SHIFT`: loop length `1–8192` / `AUTO` · `ALT`: toggle `115%` legato slide).
   - **Row 2**: 16 scale-locked degrees (edits held step, or sets brush degree).
@@ -227,13 +227,15 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
 | **SELECT (Press)** | Data Dial Press | Tap Tempo | Jump to Clip Matrix | — |
 
 **SELECT Encoder (Rotate):**
+- **Unshifted (Every Mode)**: Prev / Next Track (fast coalesced jump, follows single `RecArm`).
 - **Hold `PAT / SONG` + Rotate**: Adjust BPM (`1.0` BPM steps; `SHIFT`: `0.1` BPM).
 - **While `ALT` held / Popup open / Browser open**: MPC Data Dial twist.
-- **PERFORM**: Prev / Next Track (`SHIFT`: scroll scenes).
-- **STEP (Orange)**: Drum Bank `A–H` (`SHIFT`: Step Sequencer bank `A–H`).
-- **STEP (Red / Grid Seq)**: Drum / Melodic Grid page `P1–P32` (`SHIFT`: lane length `1–64/AUTO`) · Chord `PSEQ` scale type (`SHIFT`: root note `C–B`).
-- **DRUM**: Pad Bank `A–H` (`SHIFT`: toggle `A–D` ↔ `E–H`).
-- **NOTE**: ±12 semitones (`SHIFT`: ±1 semitone).
+- **`SHIFT` + `SELECT`**:
+  - **PERFORM**: Scroll scenes.
+  - **STEP (Orange)**: Step Sequencer bank `A–H`.
+  - **STEP (Red / Grid Seq)**: `DSEQ`/`MSEQ` lane length `1–64/AUTO` · Chord `PSEQ` root note `C–B`.
+  - **DRUM**: Toggle `A–D` ↔ `E–H`.
+  - **NOTE**: ±1 semitone.
 
 ## OLED Display (128×64)
 
