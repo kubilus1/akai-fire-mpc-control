@@ -321,6 +321,71 @@
       margin-bottom: 14px;
     }
 
+    .hero-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-link:hover {
+      border-color: var(--accent-amber);
+      background: var(--bg-subtle);
+    }
+
+    .btn-link-primary {
+      background: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    .quick-start-card {
+      margin-bottom: 20px;
+      padding: 20px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--accent-amber-border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .quick-start-list {
+      margin: 10px 0 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .install-paths {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
     .badge {
       display: inline-flex;
       align-items: center;
@@ -329,6 +394,8 @@
       border-radius: var(--radius-pill);
       font-size: 0.76rem;
       font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-muted);
@@ -466,6 +533,47 @@
       box-shadow: var(--shadow-md);
     }
 
+    .mode-entry-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+
+    .mode-entry-label {
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .mode-entry-keys {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .mode-entry-keys .entry-sep {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      padding: 0 2px;
+    }
+
+    .mode-entry-hint {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
     .svg-scroll {
       width: 100%;
       overflow-x: auto;
@@ -576,6 +684,10 @@
       gap: 10px;
     }
 
+    .card-header > div {
+      min-width: 0;
+    }
+
     .card-svg {
       display: block;
       width: 100%;
@@ -684,12 +796,13 @@
       border-bottom: none;
     }
 
-    /* LED Bitmask Mini-Widget */
+    /* Vertical 4-LED Bank Stack Mini-Widget */
     .bank-leds {
-      display: inline-grid;
-      grid-template-columns: repeat(2, 9px);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
       gap: 3px;
-      padding: 4px;
+      padding: 4px 5px;
       border-radius: 5px;
       background: #0f1318;
       border: 1px solid #303848;
@@ -697,9 +810,9 @@
     }
 
     .bank-led-dot {
-      width: 9px;
-      height: 5px;
-      border-radius: 1.5px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
       background: #2b313c;
     }
 
@@ -940,6 +1053,7 @@
         <a class="nav-pill" href="#knobs-oled">Knobs &amp; OLED</a>
         <a class="nav-pill" href="#shortcuts">Shortcuts</a>
         <a class="nav-pill" href="#install">Install</a>
+        <a class="nav-pill" href="https://github.com/kubilus1/akai-fire-mpc-control" target="_blank" rel="noopener">GitHub &#8599;</a>
       </nav>
 
       <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">
@@ -971,6 +1085,14 @@
         <p class="muted" style="margin: 12px 0 0; font-size: 0.85rem;">
           Tested on hardware so far on an original <strong>MPC Live I (Gen 1)</strong>. <strong>Use at your own risk</strong> &mdash; unofficial community project provided as-is; back up your projects before installing custom scripts or optional addins.
         </p>
+
+        <div class="hero-links" aria-label="Repository and source file links">
+          <a class="btn-link btn-link-primary" href="#install">Quick Start &amp; Install</a>
+          <a class="btn-link" href="https://github.com/kubilus1/akai-fire-mpc-control" target="_blank" rel="noopener">GitHub Repo &#8599;</a>
+          <a class="btn-link" href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.ini" target="_blank" rel="noopener"><code>akaiFire.ini</code></a>
+          <a class="btn-link" href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.lua" target="_blank" rel="noopener"><code>akaiFire.lua</code></a>
+          <a class="btn-link" href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/native/clipbridge_lua.so" target="_blank" rel="noopener"><code>clipbridge_lua.so</code></a>
+        </div>
 
         <div class="stats-grid">
           <div class="stat-card">
@@ -1069,11 +1191,17 @@
               <button class="switch-pill active-slate" data-mod="normal">Normal</button>
               <button class="switch-pill" data-mod="shift">SHIFT</button>
               <button class="switch-pill" data-mod="alt">ALT</button>
+              <button class="switch-pill" data-mod="shift_alt">SHIFT + ALT</button>
             </div>
           </div>
         </div>
 
         <div class="hardware-stage">
+          <div class="mode-entry-bar" id="modeEntryBar">
+            <span class="mode-entry-label">Enter Mode</span>
+            <span class="mode-entry-keys" id="modeEntryKeys"></span>
+            <span class="mode-entry-hint" id="modeEntryHint"></span>
+          </div>
           <div class="svg-scroll">
             <svg id="fireDiagram" class="fire-svg" viewBox="0 0 980 468" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive Akai Fire hardware controller diagram">
               <!-- Outer Chassis (matches real Akai Fire ~2:1 top panel) -->
@@ -1499,7 +1627,7 @@
             <div class="card-header">
               <div>
                 <h3>SHIFT+ALT+STEP &mdash; Grid Seq: Chord (<code>PSEQ</code>)</h3>
-                <p class="muted" style="margin:0;">Optional scale-locked chord mode for Plugin / Keygroup / MIDI &middot; 4 bars</p>
+                <p class="muted" style="margin:0;">Optional scale-locked chord mode for Plugin / Keygroup / MIDI &middot; SHIFT+ALT+STEP</p>
               </div>
               <span class="badge badge-red">Red LED</span>
             </div>
@@ -1830,10 +1958,10 @@
               </tr>
               <tr>
                 <td><kbd class="key-orange">STEP</kbd></td>
-                <td>Native MPC Step Seq</td>
+                <td>Step Seq &harr; Grid Seq (DSEQ / MSEQ)</td>
                 <td>Grid View</td>
                 <td>Track Mute</td>
-                <td>&mdash;</td>
+                <td><strong>Grid: Chord (PSEQ)</strong></td>
               </tr>
               <tr>
                 <td><kbd class="key-orange">DRUM</kbd></td>
@@ -1939,66 +2067,83 @@
       </div>
     </section>
 
-    <!-- INSTALL & SAFE RELOAD -->
+    <!-- INSTALL & DEV -->
     <section id="install">
       <div class="container">
         <div class="section-head">
           <div>
             <span class="section-kicker">Setup</span>
-            <h2>Installation &amp; Safe Reload</h2>
+            <h2>Installation</h2>
           </div>
           <p class="muted">Designed for any MPC running firmware <strong>MPC 3.11.0+</strong> (tested so far on an original <strong>MPC Live I</strong>) with an Akai Fire connected over USB. <strong>Use at your own risk.</strong></p>
         </div>
 
+        <div class="quick-start-card">
+          <div class="card-header">
+            <div>
+              <h3 style="margin:0;">Quick Start (5 Steps &middot; Pure Lua)</h3>
+              <p class="muted" style="margin:2px 0 0; font-size:0.84rem;">No SSH, addins, or compilers needed to get started.</p>
+            </div>
+            <span class="badge badge-amber">Start Here</span>
+          </div>
+          <ol class="quick-start-list">
+            <li>Download <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.ini" target="_blank" rel="noopener"><code>akaiFire.ini</code></a> and <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.lua" target="_blank" rel="noopener"><code>akaiFire.lua</code></a> from <a href="https://github.com/kubilus1/akai-fire-mpc-control" target="_blank" rel="noopener">GitHub</a> (or clone the repo).</li>
+            <li>Copy both files into your MPC&rsquo;s <code>MPC Documents/Devices/</code> folder (over SSH on Gen 1 MPC Live: <code>/sdcard/MPC Documents/Devices/</code> &mdash; see all paths below).</li>
+            <li>On your MPC, open <strong>Preferences &rarr; Enhancements</strong> and toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
+            <li>Connect the Akai Fire over USB &mdash; the OLED shows <strong><code>FIRE READY V18</code></strong> and MPC shows a ready toast once popups close.</li>
+            <li>Try it out: <kbd>PERFORM</kbd> (Clip Matrix / Track Control) &middot; <kbd>SELECT</kbd> (Prev/Next Track) &middot; <kbd>STEP</kbd> &times;2 (Grid Seq) &middot; <kbd>BANK</kbd> (4 Knob Modes).</li>
+          </ol>
+        </div>
+
         <div class="steps-grid">
           <div class="step-card">
-            <span class="step-num">1</span>
-            <h3>Validate Locally</h3>
-            <p class="muted" style="margin:0; font-size:0.84rem;">Run both the official inMusic checker and the local validator before copying.</p>
-            <pre>python3 tools/check_controller_script.py --strict akaiFire.ini
-python3 tools/validate_script.py</pre>
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3>Download the Script Files</h3>
+            </div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">Grab the two required files from the <a href="https://github.com/kubilus1/akai-fire-mpc-control" target="_blank" rel="noopener">GitHub repository</a>:</p>
+            <ul class="install-paths">
+              <li><a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.ini" target="_blank" rel="noopener"><code>akaiFire.ini</code></a> &mdash; controller manifest</li>
+              <li><a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.lua" target="_blank" rel="noopener"><code>akaiFire.lua</code></a> &mdash; main Lua controller script</li>
+            </ul>
           </div>
 
           <div class="step-card">
             <div class="step-head">
               <span class="step-num">2</span>
-              <h3>Copy to Internal Storage</h3>
+              <h3>Copy to MPC Storage (By Device)</h3>
             </div>
-            <p class="muted" style="margin:0; font-size:0.84rem;">Place both files in the MPC user controller scripts folder (<code>Internal/MIDI Control/</code> or <code>MPC Documents/Devices/</code>):</p>
-            <pre>MPC Documents/Devices/
-  ├── akaiFire.ini
-  ├── akaiFire.lua
-  └── clipbridge_lua.so   # optional (for Clip Bridge)</pre>
+            <p class="muted" style="margin:0; font-size:0.82rem;">Paths vary slightly across MPC models and transfer methods &mdash; keep <code>akaiFire.ini</code>, <code>akaiFire.lua</code>, and optional <code>clipbridge_lua.so</code> together in the same <code>Devices/</code> folder:</p>
+            <ul class="install-paths">
+              <li><strong>USB Drive / Controller Mode (any MPC):</strong> <code>&lt;Internal or SD/SATA&gt;/MPC Documents/Devices/</code></li>
+              <li><strong>SSH &mdash; Gen 1 MPC Live / One / X:</strong> <code>/sdcard/MPC Documents/Devices/</code> <em>(verified on MPC Live I)</em></li>
+              <li><strong>SSH &mdash; Newer MPCs (NVMe / SATA / UserData):</strong> <code>/nvme/MPC Documents/Devices/</code>, <code>/storage/MPC Documents/Devices/</code>, or <code>/data/UserData/MPC Documents/Devices/</code></li>
+              <li><strong>MPC Desktop:</strong> <code>~/Documents/MPC Documents/Devices/</code> (macOS) or <code>Documents\MPC Documents\Devices\</code> (Windows)</li>
+            </ul>
           </div>
 
           <div class="step-card">
-            <span class="step-num">3</span>
-            <h3>Enable Unverified Scripts</h3>
-            <p class="muted" style="margin:0; font-size:0.84rem;">On your MPC, open <strong>Preferences &rarr; Enhancements</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB.</p>
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <h3>Enable &amp; Connect</h3>
+            </div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">On your MPC, open <strong>Preferences &rarr; Enhancements</strong> and turn on <strong>Unverified Controller Scripts</strong>. Plug in the Akai Fire via USB and wait for <strong><code>FIRE READY V18</code></strong> on the OLED.</p>
           </div>
 
-          <div class="step-card warning">
+          <div class="step-card">
             <div class="step-head">
-              <span class="step-num">!</span>
-              <h3>Safe Hot-Reload Sequence</h3>
+              <span class="step-num">4</span>
+              <h3>Updating Later</h3>
             </div>
-            <p style="margin:0 0 6px; font-size:0.84rem; color: var(--text);">Toggling Unverified Scripts too quickly can crash Gen 1 MPC 3.11.0. To reload without rebooting:</p>
-            <ol style="margin:0 0 6px; padding-left:18px; font-size:0.82rem; color: var(--text); line-height:1.45;">
-              <li>Press <strong><code>MENU</code></strong> &rarr; <strong>Preferences &rarr; Enhancements</strong>.</li>
-              <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>OFF</strong>.</li>
-              <li><strong>Wait (~10 s) until the Fire OLED goes blank.</strong></li>
-              <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
-              <li>Immediately press <strong><code>MAIN</code></strong> as your very next action.</li>
-            </ol>
-            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>. Note: With <code>clipbridge_lua.so</code> installed, the Clip Matrix outline box auto-enables on fresh boot / <code>acvs</code> restart and auto-skips on Preferences hot-reloads; in pure Lua, <code>C.ENABLE_APERTURE_OVERLAY</code> defaults to <code>false</code>.</p>
+            <p class="muted" style="margin:0; font-size:0.84rem;">Replace the files in your <code>Devices/</code> folder and <strong>reboot the MPC</strong> (or run <code>systemctl restart acvs</code> over SSH). Updating without rebooting? See the hot-reload workaround under <a href="#dev-testing"><strong>Development &amp; Testing</strong></a> below.</p>
           </div>
         </div>
 
         <div class="card" style="margin-top: 24px;">
           <div class="card-header">
             <div>
-              <h3>Optional: 2-Way Clip Bridge Sync (<code>DSEQ*</code> / <code>MSEQ*</code> / <code>PSEQ*</code>)</h3>
-              <p class="muted" style="margin:0;">Read &amp; edit pre-existing MPC notes inside Grid Sequencer &middot; falls back cleanly to pure Lua if absent</p>
+              <h3>Optional: <code>clipbridge_lua.so</code> (Clip Bridge Sync + External MIDI Tap)</h3>
+              <p class="muted" style="margin:0;">Read &amp; edit pre-existing MPC notes, capture chords from any USB/DIN MIDI keyboard (even without the daemon), and auto-enable the Load #1 Clip Matrix outline box &middot; falls back cleanly to pure Lua if absent</p>
             </div>
             <span class="badge badge-blue">Optional Addin</span>
           </div>
@@ -2018,12 +2163,11 @@ ssh root@&lt;mpc-ip&gt; "/data/mpc-addins/clip-bridge/mpc-clip-ctl hello"</pre>
             <div class="step-card">
               <div class="step-head">
                 <span class="step-num">2</span>
-                <h3>Place <code>clipbridge_lua.so</code> Beside Script</h3>
+                <h3>Deploy <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/native/clipbridge_lua.so" target="_blank" rel="noopener"><code>clipbridge_lua.so</code></a> Safely</h3>
               </div>
-              <p class="muted" style="margin:0; font-size:0.84rem;">Copy <code>native/clipbridge_lua.so</code> into the <strong>exact same folder</strong> as <code>akaiFire.ini</code> and <code>akaiFire.lua</code>, then restart MPC:</p>
-              <pre>scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so \
-  "root@&lt;mpc-ip&gt;:/sdcard/MPC Documents/Devices/"
-ssh root@&lt;mpc-ip&gt; "systemctl restart acvs"</pre>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Copy into the <strong>exact same folder</strong> as <code>akaiFire.ini</code> and <code>akaiFire.lua</code>. Move from <code>/tmp</code> instead of overwriting a mapped <code>.so</code> in place (avoids <code>SIGBUS</code>):</p>
+              <pre>scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so root@&lt;mpc-ip&gt;:/tmp/
+ssh root@&lt;mpc-ip&gt; 'mv /tmp/akaiFire.ini /tmp/akaiFire.lua /tmp/clipbridge_lua.so "/sdcard/MPC Documents/Devices/" &amp;&amp; systemctl restart acvs'</pre>
             </div>
 
             <div class="step-card">
@@ -2037,12 +2181,68 @@ ssh root@&lt;mpc-ip&gt; "systemctl restart acvs"</pre>
             <div class="step-card">
               <div class="step-head">
                 <span class="step-num">4</span>
-                <h3>Logs, Disable &amp; Uninstall</h3>
+                <h3>Disable or Uninstall</h3>
               </div>
-              <p class="muted" style="margin:0; font-size:0.84rem;">Re-run <code>install.sh</code> after cold reboots (<code>/run</code> is tmpfs) or firmware updates. Inspect logs or roll back anytime:</p>
-              <pre>ssh root@&lt;mpc-ip&gt; "journalctl -f -t az01-launch-MPC"
-ssh root@&lt;mpc-ip&gt; "touch /data/mpc-addins/clip-bridge/disabled &amp;&amp; systemctl restart acvs"
+              <p class="muted" style="margin:0; font-size:0.84rem;">Re-run <code>install.sh</code> after cold reboots (<code>/run</code> is tmpfs) or firmware updates. Disable or uninstall anytime:</p>
+              <pre>ssh root@&lt;mpc-ip&gt; "touch /data/mpc-addins/clip-bridge/disabled &amp;&amp; systemctl restart acvs"
 ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="dev-testing" style="margin-top: 24px;">
+          <div class="card-header">
+            <div>
+              <h3>Development &amp; Testing</h3>
+              <p class="muted" style="margin:0;">For contributors modifying <code>akaiFire.lua</code>, rebuilding <code>native/clipbridge_lua.so</code>, or testing changes on hardware</p>
+            </div>
+            <span class="badge">Contributors / Testing</span>
+          </div>
+
+          <div class="steps-grid steps-wide" style="margin-top: 14px;">
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">1</span>
+                <h3>Validate Script Locally</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Run both the official inMusic strict checker and the local static validator after editing <code>akaiFire.ini</code> or <code>akaiFire.lua</code>:</p>
+              <pre>python3 tools/check_controller_script.py --strict akaiFire.ini
+python3 tools/validate_script.py</pre>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">2</span>
+                <h3>Rebuild <code>clipbridge_lua.so</code> &amp; Run Tests</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Test IPC and hot-reload regressions on the host, then cross-compile ARMv7 hard-float via Docker:</p>
+              <pre>bash native/build.sh host &amp;&amp; python3 native/test_bridge.py
+bash native/build.sh armv7</pre>
+            </div>
+
+            <div class="step-card warning">
+              <div class="step-head">
+                <span class="step-num">!</span>
+                <h3>Hot-Reload Without Rebooting (Gen 1 MPC 3.11.0 Workaround)</h3>
+              </div>
+              <p style="margin:0 0 6px; font-size:0.84rem; color: var(--text);">Toggling Unverified Scripts too quickly can crash Gen 1 MPC 3.11.0. When iterating without rebooting:</p>
+              <ol style="margin:0 0 6px; padding-left:18px; font-size:0.82rem; color: var(--text); line-height:1.45;">
+                <li>Press <strong><code>MENU</code></strong> &rarr; <strong>Preferences &rarr; Enhancements</strong>.</li>
+                <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>OFF</strong>.</li>
+                <li><strong>Wait (~10 s) until the Fire OLED goes blank.</strong></li>
+                <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
+                <li>Immediately press <strong><code>MAIN</code></strong> as your very next action.</li>
+              </ol>
+              <p class="muted" style="margin:0; font-size:0.8rem;">With <code>clipbridge_lua.so</code> installed, the Clip Matrix outline box auto-enables on fresh boot / <code>acvs</code> restart and auto-skips on Preferences hot-reloads; in pure Lua, <code>C.ENABLE_APERTURE_OVERLAY</code> defaults to <code>false</code>.</p>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">4</span>
+                <h3>Live MPC Logs (SSH)</h3>
+              </div>
+              <p class="muted" style="margin:0; font-size:0.84rem;">Stream script load messages, Clip Bridge status, and crash diagnostics while testing on hardware:</p>
+              <pre>ssh root@&lt;mpc-ip&gt; "journalctl -f -t az01-launch-MPC"</pre>
             </div>
           </div>
         </div>
@@ -2053,7 +2253,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
   <footer>
     <div class="container footer-inner">
       <span>Akai Fire &times; MPC Companion Guide &middot; Script Interface v1.0 (MPC 3.11.0+) &middot; Unofficial community project &mdash; use at your own risk</span>
-      <span>Source files: <code>akaiFire.ini</code> &middot; <code>akaiFire.lua</code> &middot; <code>README.md</code></span>
+      <span>Source on <a href="https://github.com/kubilus1/akai-fire-mpc-control" target="_blank" rel="noopener">GitHub</a>: <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.ini" target="_blank" rel="noopener"><code>akaiFire.ini</code></a> &middot; <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/akaiFire.lua" target="_blank" rel="noopener"><code>akaiFire.lua</code></a> &middot; <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/native/clipbridge_lua.so" target="_blank" rel="noopener"><code>clipbridge_lua.so</code></a> &middot; <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/README.md" target="_blank" rel="noopener"><code>README.md</code></a> &middot; <a href="https://github.com/kubilus1/akai-fire-mpc-control/blob/main/ROADMAP.md" target="_blank" rel="noopener"><code>ROADMAP.md</code></a></span>
     </div>
   </footer>
 
@@ -2299,15 +2499,15 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
       }
 
       var MODE_META = {
-        clip: { tag: 'CLIP', row3: 'N T1-16 S1-4', name: 'Clip Matrix Mode' },
-        track: { tag: 'TRACK', row3: 'N T1-16 S1-4', name: 'Track Control Mode' },
-        step: { tag: 'STEP', row3: 'PAD A01 B:A VEL 100%', name: 'Step Sequencer Mode' },
-        dseq: { tag: 'DSEQ', row3: 'B1 P1 A01 AUTO 1/16', name: 'Grid Sequencer (Drum)' },
-        mseq: { tag: 'MSEQ', row3: 'B1 P16 C3 AUTO 1/16', name: 'Grid Sequencer (Piano Roll)' },
-        pseq: { tag: 'PSEQ', row3: 'B1 C Minor O3 1/16', name: 'Grid Sequencer (Chord)' },
-        drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode' },
-        note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)' },
-        note_piano: { tag: 'PIANO', row3: 'PNO A01-D03', name: 'Note Mode (Stacked Piano)' }
+        clip: { tag: 'CLIP', row3: 'N T1-16 S1-4', name: 'Clip Matrix Mode', keys: ['PERFORM'], joiner: ' + ', hint: 'Tap to enter Clip Matrix (Orange LED).' },
+        track: { tag: 'TRACK', row3: 'N T1-16 S1-4', name: 'Track Control Mode', keys: ['PERFORM', 'PERFORM'], joiner: ' \u2192 ', hint: 'Tap PERFORM again while on Clip Matrix (Red LED).' },
+        step: { tag: 'STEP', row3: 'PAD A01 B:A VEL 100%', name: 'Step Sequencer Mode', keys: ['STEP'], joiner: ' + ', hint: 'Tap to enter native MPC Step Seq (Orange LED).' },
+        dseq: { tag: 'DSEQ', row3: 'B1 P1 A01 AUTO 1/16', name: 'Grid Sequencer (Drum)', keys: ['STEP', 'STEP'], joiner: ' \u2192 ', hint: 'Tap STEP again on a Drum track (Red LED).' },
+        mseq: { tag: 'MSEQ', row3: 'B1 P16 C3 AUTO 1/16', name: 'Grid Sequencer (Piano Roll)', keys: ['STEP', 'STEP'], joiner: ' \u2192 ', hint: 'Tap STEP again on a Plugin / Keygroup / MIDI track (Red LED).' },
+        pseq: { tag: 'PSEQ', row3: 'B1 C Minor O3 1/16', name: 'Grid Sequencer (Chord)', keys: ['SHIFT', 'ALT', 'STEP'], joiner: ' + ', hint: 'Hold SHIFT + ALT and tap STEP on a non-Drum track (Red LED).' },
+        drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode', keys: ['DRUM'], joiner: ' + ', hint: 'Tap to play 64 pads (2nd tap jumps MPC to Main Mode).' },
+        note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)', keys: ['NOTE'], joiner: ' + ', hint: 'Tap to enter Isomorphic 4ths (Orange LED).' },
+        note_piano: { tag: 'PIANO', row3: 'PNO A01-D03', name: 'Note Mode (Stacked Piano)', keys: ['NOTE', 'NOTE'], joiner: ' \u2192 ', hint: 'Tap NOTE again to toggle 4ths \u2194 Stacked Piano (Red LED).' }
       };
 
       var KNOB_META = {
@@ -2404,7 +2604,7 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
           title: 'STEP Mode Button',
           sub: 'Orange = Step Seq · Red = Grid Seq DSEQ/MSEQ (SHIFT+ALT+STEP: Chord PSEQ)',
           tap: 'Toggles Step Sequencer <-> Grid Sequencer (Drum DSEQ or Piano-Roll MSEQ).',
-          shift: 'Jumps MPC screen to Grid View. (With ALT: toggles MSEQ <-> Chord PSEQ.)',
+          shift: 'Jumps MPC screen to Grid View. (SHIFT + ALT + STEP: toggles MSEQ <-> Chord PSEQ.)',
           alt: 'Jumps MPC screen to Track Mute.',
           hold: 'Restores your previous MPC screen on exit.'
         };
@@ -2486,11 +2686,11 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
             };
             if (r === 0) return {
               title: 'Row 1 · Step ' + (c + 1),
-              sub: 'PSEQ Step Trigger (Bar 1–4 via GRID ◄/►)',
+              sub: 'PSEQ Step Trigger (SHIFT+ALT+STEP · GRID ◄/► pages bars)',
               tap: 'Toggles step on/off with current brush chord, degree & velocity.',
               shift: 'Sets explicit loop length (1–64; tap again for AUTO).',
               alt: 'Toggles 115% legato slide (amber).',
-              hold: 'Knobs = Voicing · Strum · Gate · Prob. Tap 1–6 MPC Live pads for custom chords.'
+              hold: 'Knobs = Voicing · Strum · Gate · Prob. Tap 1–6 MPC pads or play any MIDI keyboard (with clipbridge_lua.so) for custom chords.'
             };
             if (r === 1) return {
               title: 'Row 2 · Scale Degree ' + (c + 1),
@@ -2582,11 +2782,11 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         };
         if (m === 'pseq') return {
           title: '64-Pad Matrix · Poly Grid Sequencer',
-          sub: 'Grid Sequencer on Plugin/Keygroup/MIDI tracks (Red STEP)',
-          tap: '4 bars / 64 steps (GRID ◄/► pages Bars 1-4). Row 0: Steps · Row 1: Scale degrees · Row 2: Voicings / Inv / Oct / Root / Scale / Mutate · Row 3: Velocity Bar.',
+          sub: 'Chord Sequencer on Plugin/Keygroup/MIDI tracks (SHIFT + ALT + STEP)',
+          tap: 'GRID ◄/► pages bars (up to 256+). Row 0: Steps · Row 1: Scale degrees · Row 2: Voicings / Inv / Oct / Root / Scale / Mutate · Row 3: Velocity Bar.',
           shift: 'Row 0 sets poly loop length (1-64 / AUTO).',
           alt: 'Row 0 toggles 115% legato slide.',
-          hold: 'Row 0 + Knobs = Voicing · Strum · Gate · Prob; tap 1-6 MPC Live pads for custom chords.'
+          hold: 'Row 0 + Knobs = Voicing · Strum · Gate · Prob; tap 1-6 MPC pads or play any MIDI keyboard (with clipbridge_lua.so) for custom chords.'
         };
         if (m === 'drum') return {
           title: '64-Pad Matrix · Virtual Drum Pads',
@@ -2616,16 +2816,37 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
 
       function renderFireDiagram() {
         var m = state.mode;
+        var meta = MODE_META[m];
         var k = KNOB_META[state.knob];
+        var shift = state.mod === 'shift' || state.mod === 'shift_alt';
+        var alt = state.mod === 'alt' || state.mod === 'shift_alt';
+
+        // Mode Entry Combo bar
+        var entryKeysEl = document.getElementById('modeEntryKeys');
+        entryKeysEl.textContent = '';
+        meta.keys.forEach(function (tok, i) {
+          if (i > 0) {
+            var sep = document.createElement('span');
+            sep.className = 'entry-sep';
+            sep.textContent = meta.joiner;
+            entryKeysEl.appendChild(sep);
+          }
+          var kbd = document.createElement('kbd');
+          kbd.textContent = tok;
+          if (tok === 'SHIFT' || tok === 'ALT') {
+            kbd.className = 'key-orange';
+          }
+          entryKeysEl.appendChild(kbd);
+        });
+        document.getElementById('modeEntryHint').textContent = meta.hint;
 
         // OLED
-        document.getElementById('oledRow0L').textContent = MODE_META[m].tag.padEnd(5, ' ') + ' >';
-        var alt = state.mod === 'alt';
+        document.getElementById('oledRow0L').textContent = meta.tag.padEnd(5, ' ') + ' >';
         var kNames = state.knob === 'smart' ? getSmartKnobNames(m, alt) : (state.knob === 'groove' && alt ? ['VAR','OCT','LEN','SWING'] : k.names);
         var kLabel = state.knob === 'mixer' && alt ? 'PAN T1-4' : (state.knob === 'groove' && alt ? 'ARP CTRL' : k.label);
-        var r2 = kLabel + ' ' + (state.mod === 'shift' ? '[FINE]' : kNames[0]);
+        var r2 = kLabel + ' ' + (shift ? '[FINE]' : kNames[0]);
         document.getElementById('oledRow2').textContent = r2;
-        document.getElementById('oledRow3').textContent = MODE_META[m].row3;
+        document.getElementById('oledRow3').textContent = meta.row3;
 
         // Bank LEDs & knob labels
         var ledIds = ['ledBankCh', 'ledBankMix', 'ledBankU1', 'ledBankU2'];
@@ -2646,8 +2867,8 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         setBtn('btnStep', m === 'step' ? '#422006' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? '#450a0a' : 'var(--hw-btn)'), m === 'step' ? '#f97316' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? '#ef4444' : '#475569'));
         setBtn('btnDrum', m === 'drum' ? '#422006' : 'var(--hw-btn)', m === 'drum' ? '#f97316' : '#475569');
         setBtn('btnNote', m === 'note_4th' ? '#422006' : (m === 'note_piano' ? '#450a0a' : 'var(--hw-btn)'), m === 'note_4th' ? '#f97316' : (m === 'note_piano' ? '#ef4444' : '#475569'));
-        setBtn('btnShift', state.mod === 'shift' ? '#422006' : 'var(--hw-btn)', state.mod === 'shift' ? '#f97316' : '#475569');
-        setBtn('btnAlt', state.mod === 'alt' ? '#422006' : 'var(--hw-btn)', state.mod === 'alt' ? '#f97316' : '#475569');
+        setBtn('btnShift', shift ? '#422006' : 'var(--hw-btn)', shift ? '#f97316' : '#475569');
+        setBtn('btnAlt', alt ? '#422006' : 'var(--hw-btn)', alt ? '#f97316' : '#475569');
 
         // Pads
         var clipPalette = ['#22c55e', '#38bdf8', '#f59e0b', '#a855f7', '#ef4444'];
@@ -2776,13 +2997,13 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         var soloColors = {
           clip: ['#22c55e', '#14532d', '#ef4444', '#2b313c'],
           track: ['#2b313c', '#2b313c', '#2b313c', '#2b313c'],
-          step: state.mod === 'shift' ? ['#2b313c', '#22c55e', '#2b313c', '#2b313c'] : ['#2b313c', '#2b313c', '#22c55e', '#22c55e'],
+          step: shift ? ['#2b313c', '#22c55e', '#2b313c', '#2b313c'] : ['#2b313c', '#2b313c', '#22c55e', '#22c55e'],
           dseq: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
           mseq: ['#2b313c', '#2b313c', '#2b313c', '#22c55e'],
           pseq: ['#2b313c', '#2b313c', '#22c55e', '#ef4444'],
           drum: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
-          note_4th: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
-          note_piano: state.mod === 'shift' ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444']
+          note_4th: shift ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
+          note_piano: shift ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444']
         };
         soloColors[m].forEach(function (col, i) {
           document.getElementById('soloRect' + i).setAttribute('fill', col);

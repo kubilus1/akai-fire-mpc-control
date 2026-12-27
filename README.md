@@ -20,22 +20,26 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 | `tools/validate_script.py` | Local static validator (API allowlist, `MAXVARS`, symbol checks, OLED math) |
 | `tools/check_controller_script.py` | Official inMusic strict validator (symlink into `tools/mpc-sdk`) |
 
-## Installation & Safe Reloading
+## Quick Start & Installation
 
-1. Copy **`akaiFire.ini`** and **`akaiFire.lua`** to **`Internal/MIDI Control/`** (or `[SD/SATA]/MIDI Control/`) on your MPC.
-2. On your MPC, open **Preferences → Enhancements** and enable **Unverified Controller Scripts**.
-3. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V18`** on load.
+1. Download **`akaiFire.ini`** and **`akaiFire.lua`** from the [repository](https://github.com/kubilus1/akai-fire-mpc-control) (or clone it).
+2. Copy both files into your MPC's **`MPC Documents/Devices/`** folder (see **Install Paths by Device** below).
+3. On your MPC, open **Preferences → Enhancements** and enable **Unverified Controller Scripts**.
+4. Connect the Akai Fire via USB. The OLED displays **`FIRE READY V18`** (and MPC flashes a ready toast once popups close).
+5. Quick tour: **`PERFORM`** (Clip Matrix ↔ Track Control) · **`SELECT`** (Prev/Next Track) · **`STEP` ×2** (Grid Seq) · **`BANK`** (4 Knob Modes).
 
-> **Optional 2-way Clip Bridge sync:** The script works 100% standalone with zero extra installs. If you also run **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** (v1.5.0+ supports Gen 1 `3.11.0.12`), copy `native/clipbridge_lua.so` next to `akaiFire.lua` to enable live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.
+### Install Paths by Device
 
-> **Known MPC 3.11.0 firmware quirk (Hot-Reload Workaround):** Toggling **Unverified Controller Scripts** OFF/ON in Preferences can crash MPC 3.11.0 if done too quickly or left in Preferences. To hot-reload reliably **without rebooting** (tested on Gen 1 MPC Live):
-> 1. Press **`MENU`** on the MPC and open **Preferences → Enhancements**.
-> 2. Toggle **Unverified Controller Scripts** **OFF**.
-> 3. **Wait (~10 s) until the Akai Fire OLED screen goes blank** (ensures teardown completes).
-> 4. Toggle **Unverified Controller Scripts** **ON**.
-> 5. Immediately press **`MAIN`** on the MPC as your very next action.
->
-> Both waiting for the blank Fire screen and returning straight to **`MAIN`** first appear critical. Rebooting, continuing after MPC's crash recovery, or restarting via Developer Mode SSH (`systemctl restart acvs`) also load updated scripts cleanly.
+Keep `akaiFire.ini`, `akaiFire.lua`, and optional `clipbridge_lua.so` in the **same folder** — exact mount paths differ across MPC models and transfer methods:
+
+- **USB Drive / Controller Mode (any MPC):** `<Internal or SD/SATA>/MPC Documents/Devices/`
+- **SSH — Gen 1 MPC Live / One / X:** `/sdcard/MPC Documents/Devices/` *(hardware-verified on MPC Live I)*
+- **SSH — Newer MPCs (NVMe / SATA / UserData):** `/nvme/MPC Documents/Devices/`, `/storage/MPC Documents/Devices/`, or `/data/UserData/MPC Documents/Devices/`
+- **MPC Desktop:** `~/Documents/MPC Documents/Devices/` (macOS) or `Documents\MPC Documents\Devices\` (Windows)
+
+> **Optional native helper (`native/clipbridge_lua.so`):** The script works 100% standalone with zero extra installs. Placing `native/clipbridge_lua.so` next to `akaiFire.lua` enables controller-agnostic external MIDI keyboard Hold-Step chord capture (via ALSA Sequencer, even without the daemon), auto-enables the Clip Matrix outline box on Load #1, and — when paired with **[mpc-clip-bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge)** v1.5.0+ — adds live 2-way reading & editing of pre-existing MPC notes inside **Grid Sequencer (`DSEQ*` / `MSEQ*` / `PSEQ*`)**.
+
+When updating to a newer version, replace the files in your `Devices/` folder and reboot the MPC (or run `systemctl restart acvs` over SSH). For hot-reloading without rebooting during development, see **Development, Validation & Hot-Reload Testing** below.
 
 ## 4 Mode Buttons / 6 Streamlined Modes
 
@@ -140,10 +144,10 @@ This upstream addin creates `/run/mpc-ext.sock` inside MPC:
 No installer or config is needed for `clipbridge_lua.so`—`akaiFire.lua` automatically looks for it in **its own exact folder** at load time:
 
 ```bash
-# Copy all three files into the same Devices folder on MPC internal storage
-# (adjust the destination path to match where your akaiFire.ini & akaiFire.lua live)
-scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so \
-    "root@<mpc-ip>:/sdcard/MPC Documents/Devices/"
+# Copy to /tmp first, then mv into place to avoid overwriting a mapped .so live (SIGBUS)
+# Adjust the destination path to match where your akaiFire.ini & akaiFire.lua live
+scp akaiFire.ini akaiFire.lua native/clipbridge_lua.so root@<mpc-ip>:/tmp/
+ssh root@<mpc-ip> 'mv /tmp/akaiFire.ini /tmp/akaiFire.lua /tmp/clipbridge_lua.so "/sdcard/MPC Documents/Devices/"'
 ```
 
 *(Or copy `native/clipbridge_lua.so` over USB / Controller Mode into the same folder where you already keep `akaiFire.ini` and `akaiFire.lua`.)*
@@ -250,7 +254,7 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
 - **No pure-Lua reload-count detection:** MPC creates a fresh sandboxed `lua_State` on every reload with no filesystem persistence (`mpc.filesystem` is empty on Gen 1 standalone), so pure Lua alone cannot detect whether a prior `Show()` already ran in the current MPC process.
 - **Live `.so` updates:** Do not overwrite `clipbridge_lua.so` in place over SSH while `acvs` is running (can trigger `SIGBUS`). Copy to `/tmp` and `mv` into place, then run `systemctl restart acvs` (or reboot).
 
-## Validation
+## Development, Validation & Hot-Reload Testing
 
 Run both validators from the repository root after editing `akaiFire.lua` or `akaiFire.ini`:
 
@@ -258,3 +262,15 @@ Run both validators from the repository root after editing `akaiFire.lua` or `ak
 python3 tools/check_controller_script.py --strict akaiFire.ini
 python3 tools/validate_script.py
 ```
+
+### Hot-Reload Without Rebooting (Gen 1 MPC 3.11.0 Workaround)
+
+Toggling **Unverified Controller Scripts** OFF/ON in Preferences can crash MPC 3.11.0 if done too quickly or left in Preferences. To hot-reload reliably while testing without rebooting (tested on Gen 1 MPC Live):
+
+1. Press **`MENU`** on the MPC and open **Preferences → Enhancements**.
+2. Toggle **Unverified Controller Scripts** **OFF**.
+3. **Wait (~10 s) until the Akai Fire OLED screen goes blank** (ensures teardown completes).
+4. Toggle **Unverified Controller Scripts** **ON**.
+5. Immediately press **`MAIN`** on the MPC as your very next action.
+
+Both waiting for the blank Fire screen and returning straight to **`MAIN`** first appear critical. Rebooting, continuing after MPC's crash recovery, or restarting via Developer Mode SSH (`systemctl restart acvs`) also load updated scripts cleanly.
