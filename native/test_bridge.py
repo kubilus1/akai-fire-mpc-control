@@ -134,6 +134,7 @@ class MockClipBridgeServer:
 def bind_lib(lib: ctypes.CDLL):
     names = [
         "fire_cb_start", "fire_cb_stop", "fire_cb_is_first_load",
+        "fire_cb_midi_clear", "fire_cb_midi_begin", "fire_cb_midi_rx",
         "fire_cb_rx_begin", "fire_cb_rx",
         "fire_cb_t0", "fire_cb_t1", "fire_cb_t2", "fire_cb_t3", "fire_cb_t4",
         "fire_cb_t5", "fire_cb_t6", "fire_cb_t7", "fire_cb_t8", "fire_cb_t9",
@@ -211,7 +212,9 @@ def main() -> int:
         funcs["fire_cb_start"](None)
         try:
             assert funcs["fire_cb_is_first_load"](None) == 1, "expected first load == 1"
-            print("[pass] first load detected (is_first_load=1)")
+            assert funcs["fire_cb_midi_clear"](None) == 0, "expected midi_clear == 0"
+            assert funcs["fire_cb_midi_begin"](None) == 0, "expected idle midi_begin == 0"
+            print("[pass] first load detected (is_first_load=1) + idle ALSA MIDI tap OK")
             offline = wait_for_rx(funcs, lambda s: s.startswith("V1,") and ",0,0,0,-1,-1,0,0" in s)
             assert offline == snap_path.read_text(encoding="utf-8"), (offline, snap_path.read_text())
             print("[pass] offline ready=0 rx stream:", offline)

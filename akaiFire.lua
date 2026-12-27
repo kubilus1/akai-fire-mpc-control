@@ -3205,6 +3205,9 @@ function F.initClipBridge()
     local okRx, rxFn = pcall(package.loadlib, soPath, "fire_cb_rx");
     local okStop, stopFn = pcall(package.loadlib, soPath, "fire_cb_stop");
     local okFirst, firstFn = pcall(package.loadlib, soPath, "fire_cb_is_first_load");
+    local okMidiClr, midiClrFn = pcall(package.loadlib, soPath, "fire_cb_midi_clear");
+    local okMidiBeg, midiBegFn = pcall(package.loadlib, soPath, "fire_cb_midi_begin");
+    local okMidiRx, midiRxFn = pcall(package.loadlib, soPath, "fire_cb_midi_rx");
     if not (okStop and type(stopFn) == "function"
         and okRxBegin and type(rxBeginFn) == "function"
         and okRx and type(rxFn) == "function") then
@@ -3242,9 +3245,15 @@ function F.initClipBridge()
         rxBegin = rxBeginFn,
         rx = rxFn,
         tx = tx,
+        midiClear = (okMidiClr and type(midiClrFn) == "function") and midiClrFn or nil,
+        midiBegin = (okMidiBeg and type(midiBegFn) == "function") and midiBegFn or nil,
+        midiRx = (okMidiRx and type(midiRxFn) == "function") and midiRxFn or nil,
     };
     S.cbLastPollTime = akaiFire.timer.Now() - C.CB_POLL_IDLE_MS;
     F.cbLog("loaded " .. soPath .. " (zero-symbol IPC)");
+    if S.cbLib.midiBegin ~= nil then
+        F.cbLog("external ALSA MIDI tap enabled");
+    end
     if okFirst and type(firstFn) == "function" then
         if firstFn(true) then
             S.allowApertureOverlay = true;
@@ -3989,6 +3998,12 @@ function F.snapshotMpcPads()
     end
 end
 
+function F.drainExternalMidi()
+    if S.cbLib ~= nil and S.cbLib.midiClear ~= nil then
+        pcall(S.cbLib.midiClear);
+    end
+end
+
 function F.pollMpcPadsForStepCapture()
     if S.padMode ~= C.MODE_SEQ or S.seqHeldStep == nil then
         return;
@@ -4046,6 +4061,131 @@ function F.pollMpcPadsForStepCapture()
     end
 end
 
+function F.pollExternalMidiForStepCapture()
+    if S.padMode ~= C.MODE_SEQ or S.seqHeldStep == nil
+        or S.cbLib == nil or S.cbLib.midiBegin == nil or S.cbLib.midiRx == nil then
+        return;
+    end
+    if not S.cbLib.midiBegin(true) then
+        return;
+    end
+    local chunks = {};
+    local rx = S.cbLib.midiRx;
+    while true do
+        local ch = rx("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ",", ";");
+        if ch == nil then
+            break;
+        end
+        chunks[#chunks + 1] = ch;
+    end
+    if #chunks == 0 then
+        return;
+    end
+    local raw = table.concat(chunks);
+    local captured = {};
+    for nStr, vStr in raw:gmatch("(%d+),(%d+)") do
+        local note = tonumber(nStr);
+        local vel7 = tonumber(vStr);
+        if note ~= nil and vel7 ~= nil and note >= 0 and note <= 127 and vel7 > 0 then
+            captured[#captured + 1] = {
+                note = note,
+                vel = F.clamp(vel7 / 127.0, 0.1, 1.0),
+            };
+        end
+    end
+    if #captured == 0 then
+        return;
+    end
+
+    local pat = F.getSeqPattern();
+    local stepIdx = S.seqHeldStep.stepIdx;
+    if S.seqHeldStep.kind == "poly" then
+        local st = F.getPolyStep(pat.poly, stepIdx);
+        for _, ev in ipairs(captured) do
+            if not S.seqHeldStep.extMidiCaptureStarted then
+                st.customNotes = { ev.note };
+                st.vel = ev.vel;
+                S.seqHeldStep.extMidiCaptureStarted = true;
+            else
+                local exists = false;
+                for _, n in ipairs(st.customNotes) do
+                    if n == ev.note then
+                        exists = true;
+                        break;
+                    end
+                end
+                if not exists and #st.customNotes < 6 then
+                    st.customNotes[#st.customNotes + 1] = ev.note;
+                    table.sort(st.customNotes);
+                end
+                if ev.vel > st.vel then
+                    st.vel = ev.vel;
+                end
+            end
+        end
+        st.active = true;
+        S.seqHeldStep.modified = true;
+        F.syncPolyEvents(pat, stepIdx);
+        F.showNotify(string.format("S%02d CHORD (%d)", stepIdx, #st.customNotes));
+    else
+        local grid, isDrum = F.getActiveGridState(pat);
+        if isDrum then
+            local ev = captured[#captured];
+            local laneIdx = S.seqHeldStep.laneIdx;
+            local lane = F.getGridLane(grid, laneIdx);
+            local st = F.getGridStep(lane, stepIdx);
+            st.active = true;
+            st.vel = ev.vel;
+            S.seqHeldStep.modified = true;
+            F.syncGridLaneEvents(pat, laneIdx, stepIdx);
+            F.showNotify(string.format("%s S%02d V%d%%",
+                F.getGridLaneLabel(true, laneIdx), stepIdx, math.floor(ev.vel * 100 + 0.5)));
+        else
+            -- MSEQ: stamp every played note across the full 0-127 piano roll on this step
+            if not S.seqHeldStep.extMidiCaptureStarted then
+                S.seqHeldStep.extMidiCaptureStarted = true;
+                if not S.seqHeldStep.wasActive then
+                    local phLaneIdx = S.seqHeldStep.laneIdx;
+                    local keepPh = false;
+                    for _, ev in ipairs(captured) do
+                        if (ev.note + 1) == phLaneIdx then
+                            keepPh = true;
+                            break;
+                        end
+                    end
+                    if not keepPh then
+                        local phLane = F.getGridLane(grid, phLaneIdx);
+                        local phStep = phLane.steps[stepIdx];
+                        if phStep ~= nil then
+                            phStep.active = false;
+                            phStep.lenTicks = nil;
+                            F.syncGridLaneEvents(pat, phLaneIdx, stepIdx);
+                        end
+                    end
+                end
+            end
+            for _, ev in ipairs(captured) do
+                local targetLaneIdx = ev.note + 1;
+                local lane = F.getGridLane(grid, targetLaneIdx);
+                local st = F.getGridStep(lane, stepIdx);
+                st.active = true;
+                st.vel = ev.vel;
+                st.lenTicks = nil;
+                F.syncGridLaneEvents(pat, targetLaneIdx, stepIdx);
+                S.seqHeldStep.extCapturedCount = (S.seqHeldStep.extCapturedCount or 0) + 1;
+            end
+            S.seqHeldStep.modified = true;
+            if #captured == 1 then
+                F.showNotify(string.format("S%02d +%s", stepIdx, F.getGridLaneLabel(false, captured[1].note + 1)));
+            else
+                F.showNotify(string.format("S%02d CHORD (%d)", stepIdx, S.seqHeldStep.extCapturedCount));
+            end
+        end
+    end
+    F.refreshSeqPads();
+    S.oledDirty = true;
+end
+
 function F.handleSeqPadPress(col, row)
     local pat = F.getSeqPattern();
     if not F.isChordSeqActive() then
@@ -4093,8 +4233,11 @@ function F.handleSeqPadPress(col, row)
                 wasActive = wasActive,
                 modified = false,
                 mpcCaptureStarted = false,
+                extMidiCaptureStarted = false,
+                extCapturedCount = 0,
             };
             F.snapshotMpcPads();
+            F.drainExternalMidi();
             F.applyKnobMappings();
         end
         F.refreshRowLEDs();
@@ -4147,8 +4290,11 @@ function F.handleSeqPadPress(col, row)
                 wasActive = wasActive,
                 modified = false,
                 mpcCaptureStarted = false,
+                extMidiCaptureStarted = false,
+                extCapturedCount = 0,
             };
             F.snapshotMpcPads();
+            F.drainExternalMidi();
             F.applyKnobMappings();
         end
     elseif row == 1 then
@@ -5641,6 +5787,7 @@ function akaiFire.HandleTimer()
     F.advanceLaneSelectMachine();
     F.advanceAddTrackFallback();
     F.pollMpcPadsForStepCapture();
+    F.pollExternalMidiForStepCapture();
     F.flushPendingTrackScroll();
     F.pollStateChanges();
     F.pollClipBridge();

@@ -18,16 +18,19 @@
  */
 
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sound/asequencer.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -48,8 +51,15 @@
 #define CB_ACTIVE_POLL_MS  250
 #define CB_IDLE_POLL_MS    1500
 #define CB_CMD_QUEUE_CAP   8
+#define CB_MIDI_RING_CAP   32
+#define CB_MIDI_RX_BUF_SIZE 512
 
 #define CB_EXPORT __attribute__((visibility("default")))
+
+typedef struct {
+    uint8_t note;
+    uint8_t vel;
+} cb_midi_ev_t;
 
 typedef struct {
     int64_t tick;
@@ -95,6 +105,17 @@ static size_t g_rx_pos = 0;
 
 static char g_tx_buf[CB_CMD_BUF_SIZE];
 static size_t g_tx_len = 0;
+
+/* Passive ALSA Sequencer MIDI input tap (controller-agnostic, works with or without Clip Bridge). */
+static pthread_mutex_t g_midi_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t g_midi_worker;
+static int g_midi_running = 0;
+static cb_midi_ev_t g_midi_ring[CB_MIDI_RING_CAP];
+static size_t g_midi_head = 0;
+static size_t g_midi_count = 0;
+static char g_midi_rx_buf[CB_MIDI_RX_BUF_SIZE];
+static size_t g_midi_rx_len = 0;
+static size_t g_midi_rx_pos = 0;
 
 static void init_paths(void) {
     const char *sock = getenv("MPC_EXT_SOCK");
@@ -722,6 +743,168 @@ static void *worker_main(void *arg) {
     return NULL;
 }
 
+static int str_contains_ci(const char *haystack, const char *needle) {
+    if (!haystack || !needle || !needle[0]) {
+        return 0;
+    }
+    size_t nlen = strlen(needle);
+    for (const char *h = haystack; *h; h++) {
+        size_t i = 0;
+        while (i < nlen && h[i] && tolower((unsigned char)h[i]) == tolower((unsigned char)needle[i])) {
+            i++;
+        }
+        if (i == nlen) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int should_subscribe_midi_port(int self_client,
+                                      const struct snd_seq_client_info *cinfo,
+                                      const struct snd_seq_port_info *pinfo) {
+    if (cinfo->client <= 0 || cinfo->client == self_client || cinfo->client >= 128) {
+        return 0;
+    }
+    if (cinfo->type != KERNEL_CLIENT) {
+        return 0;
+    }
+    if (str_contains_ci(cinfo->name, "FL STUDIO FIRE") || str_contains_ci(cinfo->name, "Akai Fire")) {
+        return 0;
+    }
+    if (str_contains_ci(pinfo->name, "MPC Public") || str_contains_ci(pinfo->name, "MPC Private")) {
+        return 0;
+    }
+    unsigned int need = SNDRV_SEQ_PORT_CAP_READ | SNDRV_SEQ_PORT_CAP_SUBS_READ;
+    if ((pinfo->capability & need) != need) {
+        return 0;
+    }
+    if (pinfo->capability & SNDRV_SEQ_PORT_CAP_NO_EXPORT) {
+        return 0;
+    }
+    return 1;
+}
+
+static void midi_subscribe(int fd, int src_client, int src_port, int dst_client, int dst_port) {
+    struct snd_seq_port_subscribe sub;
+    memset(&sub, 0, sizeof(sub));
+    sub.sender.client = (unsigned char)src_client;
+    sub.sender.port = (unsigned char)src_port;
+    sub.dest.client = (unsigned char)dst_client;
+    sub.dest.port = (unsigned char)dst_port;
+    ioctl(fd, SNDRV_SEQ_IOCTL_SUBSCRIBE_PORT, &sub);
+}
+
+static void midi_push_noteon(uint8_t note, uint8_t vel) {
+    pthread_mutex_lock(&g_midi_mu);
+    if (g_midi_count == CB_MIDI_RING_CAP) {
+        g_midi_head = (g_midi_head + 1) % CB_MIDI_RING_CAP;
+        g_midi_count--;
+    }
+    size_t tail = (g_midi_head + g_midi_count) % CB_MIDI_RING_CAP;
+    g_midi_ring[tail].note = note;
+    g_midi_ring[tail].vel = vel;
+    g_midi_count++;
+    pthread_mutex_unlock(&g_midi_mu);
+}
+
+static void *midi_worker_main(void *arg) {
+    (void)arg;
+    int fd = open("/dev/snd/seq", O_RDWR | O_NONBLOCK);
+    if (fd < 0) {
+        return NULL;
+    }
+
+    int self_client = -1;
+    if (ioctl(fd, SNDRV_SEQ_IOCTL_CLIENT_ID, &self_client) < 0 || self_client < 0) {
+        close(fd);
+        return NULL;
+    }
+
+    struct snd_seq_client_info cinfo;
+    memset(&cinfo, 0, sizeof(cinfo));
+    cinfo.client = self_client;
+    if (ioctl(fd, SNDRV_SEQ_IOCTL_GET_CLIENT_INFO, &cinfo) == 0) {
+        snprintf(cinfo.name, sizeof(cinfo.name), "AkaiFireMidiTap");
+        ioctl(fd, SNDRV_SEQ_IOCTL_SET_CLIENT_INFO, &cinfo);
+    }
+
+    struct snd_seq_port_info pinfo;
+    memset(&pinfo, 0, sizeof(pinfo));
+    pinfo.addr.client = (unsigned char)self_client;
+    snprintf(pinfo.name, sizeof(pinfo.name), "MIDI In");
+    pinfo.capability = SNDRV_SEQ_PORT_CAP_WRITE | SNDRV_SEQ_PORT_CAP_SUBS_WRITE;
+    pinfo.type = SNDRV_SEQ_PORT_TYPE_MIDI_GENERIC | SNDRV_SEQ_PORT_TYPE_APPLICATION;
+    if (ioctl(fd, SNDRV_SEQ_IOCTL_CREATE_PORT, &pinfo) < 0) {
+        close(fd);
+        return NULL;
+    }
+    int self_port = pinfo.addr.port;
+
+    /* Subscribe to System:Announce (0:1) to pick up hot-plugged USB MIDI devices. */
+    midi_subscribe(fd, 0, 1, self_client, self_port);
+
+    /* Enumerate and passively subscribe to all current hardware MIDI inputs. */
+    memset(&cinfo, 0, sizeof(cinfo));
+    cinfo.client = -1;
+    while (ioctl(fd, SNDRV_SEQ_IOCTL_QUERY_NEXT_CLIENT, &cinfo) == 0) {
+        memset(&pinfo, 0, sizeof(pinfo));
+        pinfo.addr.client = (unsigned char)cinfo.client;
+        pinfo.addr.port = -1;
+        while (ioctl(fd, SNDRV_SEQ_IOCTL_QUERY_NEXT_PORT, &pinfo) == 0) {
+            if (should_subscribe_midi_port(self_client, &cinfo, &pinfo)) {
+                midi_subscribe(fd, pinfo.addr.client, pinfo.addr.port, self_client, self_port);
+            }
+        }
+    }
+
+    for (;;) {
+        pthread_mutex_lock(&g_mu);
+        int stopping = g_stop;
+        pthread_mutex_unlock(&g_mu);
+        if (stopping) {
+            break;
+        }
+
+        struct pollfd pfd;
+        pfd.fd = fd;
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        int rc = poll(&pfd, 1, CB_POLL_SLICE_MS);
+        if (rc <= 0) {
+            continue;
+        }
+
+        struct snd_seq_event ev;
+        for (;;) {
+            ssize_t n = read(fd, &ev, sizeof(ev));
+            if (n < (ssize_t)sizeof(ev)) {
+                break;
+            }
+            if (ev.type == SNDRV_SEQ_EVENT_PORT_START) {
+                struct snd_seq_client_info nc;
+                struct snd_seq_port_info np;
+                memset(&nc, 0, sizeof(nc));
+                memset(&np, 0, sizeof(np));
+                nc.client = ev.data.addr.client;
+                np.addr = ev.data.addr;
+                if (ioctl(fd, SNDRV_SEQ_IOCTL_GET_CLIENT_INFO, &nc) == 0
+                    && ioctl(fd, SNDRV_SEQ_IOCTL_GET_PORT_INFO, &np) == 0
+                    && should_subscribe_midi_port(self_client, &nc, &np)) {
+                    midi_subscribe(fd, np.addr.client, np.addr.port, self_client, self_port);
+                }
+            } else if (ev.type == SNDRV_SEQ_EVENT_NOTEON) {
+                if (ev.data.note.velocity > 0 && ev.data.note.note <= 127) {
+                    midi_push_noteon(ev.data.note.note, ev.data.note.velocity);
+                }
+            }
+        }
+    }
+
+    close(fd);
+    return NULL;
+}
+
 static void init_cv_locked(void) {
     if (!g_cv_init) {
         pthread_condattr_t attr;
@@ -795,25 +978,36 @@ CB_EXPORT int fire_cb_start(void *L) {
     if (pthread_create(&g_worker, NULL, worker_main, NULL) == 0) {
         g_running = 1;
     }
+    if (!g_midi_running && pthread_create(&g_midi_worker, NULL, midi_worker_main, NULL) == 0) {
+        g_midi_running = 1;
+    }
     pthread_mutex_unlock(&g_mu);
     return 0;
 }
 
 CB_EXPORT int fire_cb_stop(void *L) {
     (void)L;
-    pthread_t th;
-    int was_running = 0;
+    pthread_t th, midi_th;
+    int was_running = 0, was_midi_running = 0;
     pthread_mutex_lock(&g_mu);
+    g_stop = 1;
+    pthread_cond_broadcast(&g_cv);
     if (g_running) {
-        g_stop = 1;
-        pthread_cond_broadcast(&g_cv);
         th = g_worker;
         g_running = 0;
         was_running = 1;
     }
+    if (g_midi_running) {
+        midi_th = g_midi_worker;
+        g_midi_running = 0;
+        was_midi_running = 1;
+    }
     pthread_mutex_unlock(&g_mu);
     if (was_running) {
         pthread_join(th, NULL);
+    }
+    if (was_midi_running) {
+        pthread_join(midi_th, NULL);
     }
     pthread_mutex_lock(&g_mu);
     queue_clear_locked();
@@ -821,8 +1015,67 @@ CB_EXPORT int fire_cb_stop(void *L) {
     g_rx_pos = 0;
     g_tx_len = 0;
     pthread_mutex_unlock(&g_mu);
+    pthread_mutex_lock(&g_midi_mu);
+    g_midi_head = 0;
+    g_midi_count = 0;
+    g_midi_rx_len = 0;
+    g_midi_rx_pos = 0;
+    pthread_mutex_unlock(&g_midi_mu);
     unlink(g_snap_tmp_path);
     unlink(g_snap_path);
+    return 0;
+}
+
+/*
+ * Zero-symbol external ALSA Sequencer MIDI input tap.
+ * fire_cb_midi_rx args: ("0".."9", ",", ";") -> k in [1..12] yields arg (13 - k).
+ */
+CB_EXPORT int fire_cb_midi_clear(void *L) {
+    (void)L;
+    pthread_mutex_lock(&g_midi_mu);
+    g_midi_head = 0;
+    g_midi_count = 0;
+    g_midi_rx_len = 0;
+    g_midi_rx_pos = 0;
+    pthread_mutex_unlock(&g_midi_mu);
+    return 0;
+}
+
+CB_EXPORT int fire_cb_midi_begin(void *L) {
+    (void)L;
+    pthread_mutex_lock(&g_midi_mu);
+    if (g_midi_count == 0) {
+        pthread_mutex_unlock(&g_midi_mu);
+        return 0;
+    }
+    size_t pos = 0;
+    while (g_midi_count > 0) {
+        cb_midi_ev_t ev = g_midi_ring[g_midi_head];
+        g_midi_head = (g_midi_head + 1) % CB_MIDI_RING_CAP;
+        g_midi_count--;
+        int n = snprintf(g_midi_rx_buf + pos, sizeof(g_midi_rx_buf) - pos,
+                         "%s%u,%u", (pos > 0) ? ";" : "", (unsigned)ev.note, (unsigned)ev.vel);
+        if (n <= 0 || (size_t)n >= sizeof(g_midi_rx_buf) - pos) {
+            break;
+        }
+        pos += (size_t)n;
+    }
+    g_midi_rx_len = pos;
+    g_midi_rx_pos = 0;
+    pthread_mutex_unlock(&g_midi_mu);
+    return (pos > 0) ? 1 : 0;
+}
+
+CB_EXPORT int fire_cb_midi_rx(void *L) {
+    (void)L;
+    while (g_midi_rx_pos < g_midi_rx_len) {
+        char c = g_midi_rx_buf[g_midi_rx_pos++];
+        if (c >= '0' && c <= '9') {
+            return 12 - (int)(c - '0');
+        }
+        if (c == ',') return 2;
+        if (c == ';') return 1;
+    }
     return 0;
 }
 

@@ -91,14 +91,14 @@ Tap **`STEP`** a second time to switch to the **Grid Sequencer**, which writes r
   - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Explicit 4-pad pages (`▲` = higher page, `▼` = lower page: `P1 A01–A04` → `P2 A05–A08` → … → `P32 H13–H16`; `SHIFT`: rotate active lane; `SHIFT + SELECT`: lane length).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Default: Piano-Roll Grid (`MSEQ`, Middle C start)**:
   - **Fixed screen-matched chromatic order** across **MIDI `0–127` (`C-2..G8`, 32 pages of 4)**, starting at **Middle C (`P16 C3–D#3`, `C3` on the bottom row)**. Color-coded: **`C` roots = Blue**, **sharps = Purple**, **naturals = Teal**.
-  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate; `SHIFT + SELECT`: length), `SHIFT + Pad` sets polymetric length (`1–8192` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** captures played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
+  - **Same intuitive controls as `DSEQ`**: `GRID ◄/►` pages across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: `1/8 · 1/16 · 1/32`), `PAT ▲/▼` pages 4 chromatic notes (`▲` higher, `▼` lower; `SHIFT`: rotate; `SHIFT + SELECT`: length), `SHIFT + Pad` sets polymetric length (`1–8192` / `AUTO`), **`ALT + Pad`** toggles `115%` legato slide (amber tint), **Hold Step + 4 Fire Knobs** = Velocity · Probability · **Gate (`25–400%`)** · Nudge, **Hold Step + MPC Live Pad** (or **any external USB / DIN MIDI keyboard** when `clipbridge_lua.so` is present) stamps played notes/chords at played velocity, `SOLO 1–4` selects lane (`SHIFT`: clear · `ALT`: Euclidean).
 - **On `Plugin` / `Keygroup` / `MIDI` / `CV` tracks — Chord Sequencer (`PSEQ`, press `SHIFT + ALT + STEP`)**:
   - **Row 1**: 16 steps of the active bar (`SHIFT`: loop length `1–8192` / `AUTO` · `ALT`: toggle `115%` legato slide).
   - **Row 2**: 16 scale-locked degrees (edits held step, or sets brush degree).
   - **Row 3**: Chord & Scale controls (see **Row 3 Pad Key** below).
   - **Row 4**: 16-level Velocity Bar (`6%–100%`).
   - **Hold Row 1 Step + 4 Fire Knobs**: Voicing (`1–8`) · Strum (`0–60` ticks) · Gate (`25–400%`) · Probability (`10–100%`).
-  - **Hold Row 1 Step + Tap 1–6 MPC Live Pads**: Stamps arbitrary custom polyphonic chords at played velocity onto that step.
+  - **Hold Row 1 Step + Tap 1–6 MPC Live Pads (or any USB / DIN MIDI keyboard with `clipbridge_lua.so`)**: Stamps arbitrary custom polyphonic chords at played velocity onto that step.
   - **`SOLO 1–4`**: Gate preset (`50/90/115/200%`) / Strum preset (`0/15/30/50t`) / Loop (`SHIFT`: clear) / Mutate (`SHIFT`: rotate +1).
   - **`GRID ◄/►`**: Page left/right across the full clip/sequence length (up to **256+ bars / 8,192 steps**; `SHIFT`: step resolution `1/8` / `1/16` / `1/32`). **`PAT ▲/▼`**: Octave (`SHIFT`: root semitone).
 
