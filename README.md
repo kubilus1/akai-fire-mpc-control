@@ -244,8 +244,8 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
 
 ## Known Limitations & Beta Flags
 
-- **Clip Matrix aperture outline box (`C.ENABLE_APERTURE_OVERLAY = false`):** Disabled by default because MPC 3.11.0 crashes (`SIGSEGV`) if `akaiFire.clipMatrixAperture.Show()` is called after a Preferences hot-reload (firmware dangling-pointer bug). Set `C.ENABLE_APERTURE_OVERLAY = true` in `akaiFire.lua` to re-enable the colored 16×4 outline box on the MPC touchscreen — it is completely stable on normal boots or `systemctl restart acvs`, just avoid toggling Unverified Controller Scripts OFF/ON in Preferences while it is enabled.
-- **No pure-Lua reload-count detection:** MPC creates a fresh sandboxed `lua_State` on every reload with no filesystem persistence (`mpc.filesystem` is empty on Gen 1 standalone), so pure Lua cannot detect whether a prior `Show()` already ran in the current MPC process.
+- **Clip Matrix aperture outline box (`C.ENABLE_APERTURE_OVERLAY = false`):** Disabled by default in pure-Lua mode because MPC 3.11.0 crashes (`SIGSEGV`) if `akaiFire.clipMatrixAperture.Show()` is called after a Preferences hot-reload (firmware dangling-pointer bug). When `native/clipbridge_lua.so` is installed, it tracks the MPC PID (`fire_cb_is_first_load`) so the outline box **auto-enables on every fresh boot / `systemctl restart acvs`** and **auto-skips after Preferences hot-reloads**. Without Clip Bridge, set `C.ENABLE_APERTURE_OVERLAY = true` in `akaiFire.lua` only if you always reload via reboot / `systemctl restart acvs`.
+- **No pure-Lua reload-count detection:** MPC creates a fresh sandboxed `lua_State` on every reload with no filesystem persistence (`mpc.filesystem` is empty on Gen 1 standalone), so pure Lua alone cannot detect whether a prior `Show()` already ran in the current MPC process.
 - **Live `.so` updates:** Do not overwrite `clipbridge_lua.so` in place over SSH while `acvs` is running (can trigger `SIGBUS`). Copy to `/tmp` and `mv` into place, then run `systemctl restart acvs` (or reboot).
 
 ## Validation

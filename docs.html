@@ -1990,7 +1990,7 @@ python3 tools/validate_script.py</pre>
               <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
               <li>Immediately press <strong><code>MAIN</code></strong> as your very next action.</li>
             </ol>
-            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>. Note: <code>C.ENABLE_APERTURE_OVERLAY</code> (the Clip Matrix outline box) is off by default for hot-reload stability &mdash; set it to <code>true</code> in <code>akaiFire.lua</code> if you always reload via reboot / <code>systemctl restart acvs</code>.</p>
+            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>. Note: With <code>clipbridge_lua.so</code> installed, the Clip Matrix outline box auto-enables on fresh boot / <code>acvs</code> restart and auto-skips on Preferences hot-reloads; in pure Lua, <code>C.ENABLE_APERTURE_OVERLAY</code> defaults to <code>false</code>.</p>
           </div>
         </div>
 

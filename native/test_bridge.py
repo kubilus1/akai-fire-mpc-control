@@ -133,7 +133,8 @@ class MockClipBridgeServer:
 
 def bind_lib(lib: ctypes.CDLL):
     names = [
-        "fire_cb_start", "fire_cb_stop", "fire_cb_rx_begin", "fire_cb_rx",
+        "fire_cb_start", "fire_cb_stop", "fire_cb_is_first_load",
+        "fire_cb_rx_begin", "fire_cb_rx",
         "fire_cb_t0", "fire_cb_t1", "fire_cb_t2", "fire_cb_t3", "fire_cb_t4",
         "fire_cb_t5", "fire_cb_t6", "fire_cb_t7", "fire_cb_t8", "fire_cb_t9",
         "fire_cb_tc", "fire_cb_ts", "fire_cb_tm",
@@ -209,6 +210,8 @@ def main() -> int:
 
         funcs["fire_cb_start"](None)
         try:
+            assert funcs["fire_cb_is_first_load"](None) == 1, "expected first load == 1"
+            print("[pass] first load detected (is_first_load=1)")
             offline = wait_for_rx(funcs, lambda s: s.startswith("V1,") and ",0,0,0,-1,-1,0,0" in s)
             assert offline == snap_path.read_text(encoding="utf-8"), (offline, snap_path.read_text())
             print("[pass] offline ready=0 rx stream:", offline)
@@ -244,22 +247,24 @@ def main() -> int:
 
                 # Reload regression 1: fire_cb_start() called again without fire_cb_stop()
                 funcs["fire_cb_start"](None)
+                assert funcs["fire_cb_is_first_load"](None) == 0, "expected reload without stop is_first_load == 0"
                 reloaded_nostop = wait_for_rx(
                     funcs,
                     lambda s: ",1,42," in s and ";36,1920,100,204,75" in s,
                     timeout=3.0,
                 )
-                print("[pass] reload without stop rx stream:", reloaded_nostop)
+                print("[pass] reload without stop (is_first_load=0) rx stream:", reloaded_nostop)
 
                 # Reload regression 2: stop + restart on unchanged server state
                 funcs["fire_cb_stop"](None)
                 funcs["fire_cb_start"](None)
+                assert funcs["fire_cb_is_first_load"](None) == 0, "expected reload after stop is_first_load == 0"
                 reloaded_after_stop = wait_for_rx(
                     funcs,
                     lambda s: ",1,42," in s and ";36,1920,100,204,75" in s,
                     timeout=4.0,
                 )
-                print("[pass] reload after stop rx stream:", reloaded_after_stop)
+                print("[pass] reload after stop (is_first_load=0) rx stream:", reloaded_after_stop)
             finally:
                 srv.stop()
         finally:

@@ -76,6 +76,9 @@ static pthread_t g_worker;
 static char g_sock_path[256];
 static char g_snap_path[320];
 static char g_snap_tmp_path[336];
+static char g_pid_path[336];
+static int g_start_count = 0;
+static int g_is_first_load = 1;
 
 static cb_queue_t g_cmdq;
 static int g_active = 0;
@@ -105,6 +108,7 @@ static void init_paths(void) {
     snprintf(g_sock_path, sizeof(g_sock_path), "%s", sock);
     snprintf(g_snap_path, sizeof(g_snap_path), "%s/akaifire_cb_snap.txt", tmp);
     snprintf(g_snap_tmp_path, sizeof(g_snap_tmp_path), "%s/akaifire_cb_snap.txt.tmp", tmp);
+    snprintf(g_pid_path, sizeof(g_pid_path), "%s/akaifire_cb_pid.txt", tmp);
 }
 
 static int64_t now_ms(void) {
@@ -729,9 +733,42 @@ static void init_cv_locked(void) {
     }
 }
 
+static void update_first_load_locked(void) {
+    long my_pid = (long)getpid();
+    long saved_pid = 0;
+    int fd = open(g_pid_path, O_RDONLY);
+    if (fd >= 0) {
+        char buf[32];
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        close(fd);
+        if (n > 0) {
+            buf[n] = '\0';
+            saved_pid = strtol(buf, NULL, 10);
+        }
+    }
+    if (g_start_count > 0 || (saved_pid > 0 && saved_pid == my_pid)) {
+        g_is_first_load = 0;
+    } else {
+        g_is_first_load = 1;
+        int wfd = open(g_pid_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (wfd >= 0) {
+            char buf[32];
+            int len = snprintf(buf, sizeof(buf), "%ld\n", my_pid);
+            if (len > 0) {
+                ssize_t ignored = write(wfd, buf, (size_t)len);
+                (void)ignored;
+            }
+            close(wfd);
+        }
+    }
+    g_start_count++;
+}
+
 CB_EXPORT int fire_cb_start(void *L) {
     (void)L;
     pthread_mutex_lock(&g_mu);
+    init_paths();
+    update_first_load_locked();
     if (g_running) {
         /* Hot-reload without prior stop: force re-delivery to the new Lua VM. */
         g_active = 0;
@@ -743,7 +780,6 @@ CB_EXPORT int fire_cb_start(void *L) {
         pthread_mutex_unlock(&g_mu);
         return 0;
     }
-    init_paths();
     init_cv_locked();
     g_stop = 0;
     g_active = 0;
@@ -788,6 +824,19 @@ CB_EXPORT int fire_cb_stop(void *L) {
     unlink(g_snap_tmp_path);
     unlink(g_snap_path);
     return 0;
+}
+
+/*
+ * Zero-symbol first-load check for this MPC process PID.
+ * Called from Lua as isFirstLoad(true): returns true (1) on Load #1,
+ * nil (0) on any hot-reload within the same MPC PID (even across dlclose).
+ */
+CB_EXPORT int fire_cb_is_first_load(void *L) {
+    (void)L;
+    pthread_mutex_lock(&g_mu);
+    int first = g_is_first_load ? 1 : 0;
+    pthread_mutex_unlock(&g_mu);
+    return first;
 }
 
 __attribute__((destructor))

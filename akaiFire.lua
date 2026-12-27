@@ -187,7 +187,8 @@ C.BANK_NAMES = { "A", "B", "C", "D", "E", "F", "G", "H" };
 
 -- Timing & Feature Flags
 C.STARTUP_BANNER = "FIRE READY V18";
-C.ENABLE_APERTURE_OVERLAY = false; -- Disabled: MPC 3.11.0 SIGSEGV on Show() after hot-reload
+-- C.ENABLE_APERTURE_OVERLAY = false; -- Pure-Lua default; auto-enabled on Load #1 when clipbridge_lua.so is present
+C.ENABLE_APERTURE_OVERLAY = false; -- Pure-Lua default; auto-enabled on Load #1 when clipbridge_lua.so is present -- Disabled: MPC 3.11.0 SIGSEGV on Show() after hot-reload
 C.TIMER_INTERVAL_MS = 50;
 C.TRACK_SCROLL_COALESCE_MS = 55;
 C.REC_ARM_FOLLOW_DELAY_MS = 180;
@@ -335,6 +336,7 @@ S.qlinkBank = 0;                   -- 0..3 (Q-Links 1-4 .. 13-16)
 S.drumBankGroup = 0;               -- 0 = A-D (vp 0..63), 1 = E-H (vp 64..127)
 S.apertureFollowsTUI = false;
 S.apertureShown = false;
+S.allowApertureOverlay = false;
 S.previousScreenMode = "Clip Matrix";
 
 -- Native MPC Step Sequencer state
@@ -717,6 +719,7 @@ function F.resetState()
     S.drumBankGroup = 0;
     S.apertureFollowsTUI = false;
     S.apertureShown = false;
+    S.allowApertureOverlay = false;
     S.readyToastPending = false;
     S.pendingTrackDelta = 0;
     S.lastTrackScrollTime = 0;
@@ -3163,6 +3166,7 @@ function F.initClipBridge()
     local okRxBegin, rxBeginFn = pcall(package.loadlib, soPath, "fire_cb_rx_begin");
     local okRx, rxFn = pcall(package.loadlib, soPath, "fire_cb_rx");
     local okStop, stopFn = pcall(package.loadlib, soPath, "fire_cb_stop");
+    local okFirst, firstFn = pcall(package.loadlib, soPath, "fire_cb_is_first_load");
     if not (okStop and type(stopFn) == "function"
         and okRxBegin and type(rxBeginFn) == "function"
         and okRx and type(rxFn) == "function") then
@@ -3203,6 +3207,14 @@ function F.initClipBridge()
     };
     S.cbLastPollTime = akaiFire.timer.Now() - C.CB_POLL_IDLE_MS;
     F.cbLog("loaded " .. soPath .. " (zero-symbol IPC)");
+    if okFirst and type(firstFn) == "function" then
+        if firstFn(true) then
+            S.allowApertureOverlay = true;
+            F.cbLog("first load for MPC PID: aperture overlay enabled");
+        else
+            F.cbLog("hot-reload detected: aperture overlay skipped");
+        end
+    end
 end
 
 function F.isClipBridgeReady()
@@ -5606,7 +5618,7 @@ function akaiFire.HandleTimer()
         pcall(mpc.ui.ShowTUIFeedback, "Akai Fire: " .. C.STARTUP_BANNER);
     end
 
-    if C.ENABLE_APERTURE_OVERLAY and not S.apertureShown and not F.isPopupOpen() then
+    if S.allowApertureOverlay and not S.apertureShown and not F.isPopupOpen() then
         akaiFire.clipMatrixAperture.Show();
         S.apertureShown = true;
     end
@@ -5658,12 +5670,8 @@ function akaiFire.OnLoad()
     ap.SetFollowsTUI(false);
     ap.SetFollowsTUIActiveMatrix(false);
     ap.SetLabel("Akai Fire");
-    if C.ENABLE_APERTURE_OVERLAY and not F.isPopupOpen() then
-        ap.Show();
-        S.apertureShown = true;
-    else
-        S.apertureShown = false;
-    end
+    S.allowApertureOverlay = C.ENABLE_APERTURE_OVERLAY;
+    S.apertureShown = false;
 
     -- Static script mappings: buttons, capacitive touches, select encoder
     for _, note in ipairs(C.BUTTON_NOTES) do
@@ -5678,8 +5686,13 @@ function akaiFire.OnLoad()
     -- Seed diff-poll cache (zero C++ :listen bindings for hot-reload stability)
     F.pollStateChanges();
 
-    -- Optional native Clip Bridge helper (silently ignored when clipbridge_lua.so is absent)
+    -- Optional native Clip Bridge helper (also gates safe Load #1 aperture overlay)
     F.initClipBridge();
+
+    if S.allowApertureOverlay and not F.isPopupOpen() then
+        ap.Show();
+        S.apertureShown = true;
+    end
 
     -- Initial hardware sync (Ready TUI toast is deferred until no popup owns the UI)
     S.notifyText = C.STARTUP_BANNER;
@@ -5724,6 +5737,7 @@ function akaiFire.OnUnload()
     end
 
     S.readyToastPending = false;
+    S.allowApertureOverlay = false;
     S.pendingTrackDelta = 0;
     S.lastTrackScrollTime = 0;
     S.pendingRecArmFollow = false;
