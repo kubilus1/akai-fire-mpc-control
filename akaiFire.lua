@@ -187,8 +187,11 @@ C.BANK_NAMES = { "A", "B", "C", "D", "E", "F", "G", "H" };
 
 -- Timing & Feature Flags
 C.STARTUP_BANNER = "FIRE READY V18";
-C.ENABLE_APERTURE_OVERLAY = true;
+C.ENABLE_APERTURE_OVERLAY = false; -- Disabled: MPC 3.11.0 SIGSEGV on Show() after hot-reload
 C.TIMER_INTERVAL_MS = 50;
+C.TRACK_SCROLL_COALESCE_MS = 55;
+C.REC_ARM_FOLLOW_DELAY_MS = 180;
+C.ADD_TRACK_FALLBACK_MS = 250;
 C.BLINK_PERIOD_MS = 250;
 C.LANE_SELECT_DELAY_MS = 50;
 C.LANE_SELECT_TIMEOUT_MS = 500;
@@ -298,6 +301,12 @@ C.FONT_5X7 = {
 ------------------------------------- SHARED VARIABLES ----------------------------------------
 
 S.isLoaded = false;
+S.readyToastPending = false;
+S.pendingTrackDelta = 0;
+S.lastTrackScrollTime = 0;
+S.pendingRecArmFollow = false;
+S.addTrackPending = false;
+S.addTrackReqTime = 0;
 
 -- Lookup tables built in resetState()
 S.rowIndexForNote = {};
@@ -411,6 +420,10 @@ end
 function F.isPopupOpen()
     local popup = mpc.engineMode.CurrentPopup.value;
     return popup ~= nil and popup ~= "" and popup ~= "No Popup";
+end
+
+function F.isPreferencesOpen()
+    return mpc.engineMode.CurrentPopup.value == "Preferences";
 end
 
 function F.padNoteToCoords(note)
@@ -704,6 +717,12 @@ function F.resetState()
     S.drumBankGroup = 0;
     S.apertureFollowsTUI = false;
     S.apertureShown = false;
+    S.readyToastPending = false;
+    S.pendingTrackDelta = 0;
+    S.lastTrackScrollTime = 0;
+    S.pendingRecArmFollow = false;
+    S.addTrackPending = false;
+    S.addTrackReqTime = 0;
     S.previousScreenMode = "Clip Matrix";
 
     S.modeBeforeStep = "";
@@ -1808,21 +1827,27 @@ end
 function F.refreshClipPads()
     local ap = akaiFire.clipMatrixAperture;
     local isNormalMatrix = ap.ActiveMatrix.value ~= "Master";
-    local normalCount = mpc.tracks.normalTracks.Count.value;
+    local normalCount = F.getNormalTrackCount();
     local originX = ap.OriginX.value;
 
     for col = 0, C.PAD_COLS - 1 do
-        local trackArmed = false;
-        if isNormalMatrix then
-            local gCol = originX + col;
-            if gCol >= 0 and gCol < normalCount then
+        local gCol = originX + col;
+        if isNormalMatrix and gCol == normalCount then
+            -- Single dim cool-white "+" pad on Row 0 (distinct from real 4-row tracks)
+            F.setDesiredPadRGB(col, 18, 18, 22);
+            for row = 1, C.PAD_ROWS - 1 do
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 0, 0);
+            end
+        else
+            local trackArmed = false;
+            if isNormalMatrix and gCol >= 0 and gCol < normalCount then
                 trackArmed = mpc.tracks.normalTracks[gCol].RecArm.value;
             end
-        end
-        for row = 0, C.PAD_ROWS - 1 do
-            local clip = ap.clipProperties[col][row];
-            local r, g, b = F.clipColorForState(clip.State.value, clip.Colour.value, trackArmed);
-            F.setDesiredPadRGB(row * C.PAD_COLS + col, r, g, b);
+            for row = 0, C.PAD_ROWS - 1 do
+                local clip = ap.clipProperties[col][row];
+                local r, g, b = F.clipColorForState(clip.State.value, clip.Colour.value, trackArmed);
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, r, g, b);
+            end
         end
     end
 end
@@ -1865,6 +1890,12 @@ function F.refreshTrackPads()
                 F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 127, 0, 0);
             else
                 F.setDesiredPadRGB(C.PAD_COLS * 3 + col, 24, 0, 0);
+            end
+        elseif tIdx == normalCount then
+            -- Single dim cool-white "+" pad on Row 0 matching Clip Matrix
+            F.setDesiredPadRGB(col, 18, 18, 22);
+            for row = 1, C.PAD_ROWS - 1 do
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 0, 0);
             end
         else
             for row = 0, C.PAD_ROWS - 1 do
@@ -1909,7 +1940,11 @@ function F.refreshStepPads()
         local argb = mpc.controlSurface.pads[col].Colour.value;
         local r, g, b = F.argbToRgb7(argb, 0, 0, 0);
         if r == 0 and g == 0 and b == 0 and (col % 4) == 0 then
-            r, g, b = 3, 3, 4;
+            if col == 0 then
+                r, g, b = 14, 14, 16;
+            else
+                r, g, b = 10, 10, 12;
+            end
         end
         F.setDesiredPadRGB(col, r, g, b);
     end
@@ -2211,11 +2246,30 @@ function F.refreshNavLEDs()
             end
         end
     else
-        local ap = F.getActiveAperture();
-        F.sendButtonLED(C.NOTE_PAT_UP, ap.CanMoveUp.value and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_PAT_DOWN, ap.CanMoveDown.value and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_GRID_LEFT, ap.CanMoveLeft.value and C.LED_BRIGHT or C.LED_OFF);
-        F.sendButtonLED(C.NOTE_GRID_RIGHT, ap.CanMoveRight.value and C.LED_BRIGHT or C.LED_OFF);
+        if S.apertureFollowsTUI then
+            local ap = mpc.clipMatrixAperture;
+            F.sendButtonLED(C.NOTE_PAT_UP, ap.CanMoveUp.value and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_PAT_DOWN, ap.CanMoveDown.value and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_GRID_LEFT, ap.CanMoveLeft.value and C.LED_BRIGHT or C.LED_OFF);
+            F.sendButtonLED(C.NOTE_GRID_RIGHT, ap.CanMoveRight.value and C.LED_BRIGHT or C.LED_OFF);
+        else
+            local fAp = akaiFire.clipMatrixAperture;
+            if F.isPopupOpen() then
+                F.sendButtonLED(C.NOTE_PAT_UP, fAp.CanMoveUp.value and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_PAT_DOWN, fAp.CanMoveDown.value and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_LEFT, fAp.CanMoveLeft.value and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_RIGHT, fAp.CanMoveRight.value and C.LED_BRIGHT or C.LED_OFF);
+            else
+                local tAp = mpc.clipMatrixAperture;
+                local _, fx, tx, maxFx, _, _, minTx, maxTx = F.getClipHorizontalBounds();
+                local canL = (fx > 0 and fAp.CanMoveLeft.value) or (tx > minTx and tAp.CanMoveLeft.value);
+                local canR = (fx < maxFx and fAp.CanMoveRight.value) or (tx < maxTx and tAp.CanMoveRight.value);
+                F.sendButtonLED(C.NOTE_PAT_UP, fAp.CanMoveUp.value and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_PAT_DOWN, fAp.CanMoveDown.value and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_LEFT, canL and C.LED_BRIGHT or C.LED_OFF);
+                F.sendButtonLED(C.NOTE_GRID_RIGHT, canR and C.LED_BRIGHT or C.LED_OFF);
+            end
+        end
     end
     local isBrowser = mpc.engineMode.CurrentMode.value == "Browser";
     F.sendButtonLED(C.NOTE_BROWSER, isBrowser and C.LED_BRIGHT or C.LED_OFF);
@@ -2531,8 +2585,57 @@ end
 
 -- Control handlers
 
+function F.triggerAddTrack()
+    if F.isPopupOpen() then
+        F.showNotify("CLOSE POPUP FIRST");
+        return;
+    end
+    if S.shiftHeld and S.altHeld then
+        pcall(mpc.tracks.CreateTrack, "Audio");
+        F.showNotify("NEW AUDIO TRK");
+    elseif S.shiftHeld then
+        pcall(mpc.tracks.CreateTrack, "Plugin");
+        F.showNotify("NEW PLUGIN TRK");
+    elseif S.altHeld then
+        pcall(mpc.tracks.CreateTrack, "Keygroup");
+        F.showNotify("NEW KEYGRP TRK");
+    else
+        mpc.engineMode.RequestModeChange("New Track");
+        S.addTrackPending = true;
+        S.addTrackReqTime = akaiFire.timer.Now();
+        F.showNotify("NEW TRACK");
+    end
+    F.refreshNavLEDs();
+    F.refreshPadGrid();
+    S.oledDirty = true;
+end
+
+function F.advanceAddTrackFallback()
+    if not S.addTrackPending then
+        return;
+    end
+    if F.isPopupOpen() then
+        S.addTrackPending = false;
+        return;
+    end
+    if F.elapsedMs(S.addTrackReqTime) >= C.ADD_TRACK_FALLBACK_MS then
+        S.addTrackPending = false;
+        pcall(mpc.tracks.CreateTrack, "Drum");
+        F.showNotify("NEW DRUM TRK");
+        F.refreshNavLEDs();
+        F.refreshPadGrid();
+        S.oledDirty = true;
+    end
+end
+
 function F.handleClipPad(col, row)
     local ap = akaiFire.clipMatrixAperture;
+    if ap.ActiveMatrix.value ~= "Master" and ap.ToGlobalColumn(col) == F.getNormalTrackCount() then
+        if row == 0 and not S.stopHeld and not S.recHeld then
+            F.triggerAddTrack();
+        end
+        return;
+    end
     if S.stopHeld then
         S.trackStoppedWhileStop = true;
         ap.StopClipsOnTrack(col);
@@ -2604,7 +2707,14 @@ end
 
 function F.handleTrackPad(col, row)
     local tIdx = F.getActiveTrackOriginX() + col;
-    if tIdx < 0 or tIdx >= F.getNormalTrackCount() then
+    local normalCount = F.getNormalTrackCount();
+    if tIdx == normalCount then
+        if row == 0 then
+            F.triggerAddTrack();
+        end
+        return;
+    end
+    if tIdx < 0 or tIdx >= normalCount then
         return;
     end
     local tr = mpc.tracks.normalTracks[tIdx];
@@ -3700,7 +3810,7 @@ function F.refreshSeqPads()
                             F.setDesiredPadRGB(idx, 0, 64, 96);
                         end
                     elseif st ~= nil and st.active then
-                        local bright = 0.50 + st.vel * 0.50;
+                        local bright = 0.55 + st.vel * 0.45;
                         local r, g, b = F.scaleRgb(lr, lg, lb, bright);
                         if isDrum and st.ratchet > 1 then
                             r = F.clamp(r + 36, 0, 127);
@@ -3714,9 +3824,17 @@ function F.refreshSeqPads()
                         F.setDesiredPadRGB(idx, r, g, b);
                     elseif (col % 4) == 0 then
                         if laneIdx == grid.activeLane then
-                            F.setDesiredPadRGB(idx, 4, 4, 5);
+                            if col == 0 then
+                                F.setDesiredPadRGB(idx, 14, 14, 16);
+                            else
+                                F.setDesiredPadRGB(idx, 10, 10, 12);
+                            end
                         else
-                            F.setDesiredPadRGB(idx, 2, 2, 3);
+                            if col == 0 then
+                                F.setDesiredPadRGB(idx, 10, 10, 12);
+                            else
+                                F.setDesiredPadRGB(idx, 7, 7, 9);
+                            end
                         end
                     else
                         F.setDesiredPadRGB(idx, 0, 0, 0);
@@ -3765,7 +3883,11 @@ function F.refreshSeqPads()
                     F.setDesiredPadRGB(col, 92, 24, 127);
                 end
             elseif (col % 4) == 0 then
-                F.setDesiredPadRGB(col, 3, 2, 5);
+                if col == 0 then
+                    F.setDesiredPadRGB(col, 14, 14, 16);
+                else
+                    F.setDesiredPadRGB(col, 10, 10, 12);
+                end
             else
                 F.setDesiredPadRGB(col, 0, 0, 0);
             end
@@ -4535,6 +4657,115 @@ function F.handlePluginPresetStep(nextPreset)
     end
 end
 
+function F.getTuiApertureDims()
+    local tAp = mpc.clipMatrixAperture;
+    local okW, w = pcall(tAp.GetColumns);
+    local okH, h = pcall(tAp.GetRows);
+    if not okW or type(w) ~= "number" or w < 1 then
+        w = 8;
+    end
+    if not okH or type(h) ~= "number" or h < 1 then
+        h = 8;
+    end
+    return w, h;
+end
+
+function F.syncTuiVerticalToFire()
+    local fAp = akaiFire.clipMatrixAperture;
+    local tAp = mpc.clipMatrixAperture;
+    local fy = fAp.OriginY.value;
+    local ty = tAp.OriginY.value;
+    local _, tuiH = F.getTuiApertureDims();
+    local okR, globalRows = pcall(tAp.GetGlobalRows);
+    if not okR or type(globalRows) ~= "number" then
+        globalRows = 0;
+    end
+    local maxTy = math.max(0, globalRows - tuiH);
+    local targetTy = ty;
+    if tuiH >= C.PAD_ROWS then
+        if fy < ty then
+            targetTy = fy;
+        elseif fy + C.PAD_ROWS > ty + tuiH then
+            targetTy = fy + C.PAD_ROWS - tuiH;
+        end
+    else
+        targetTy = fy;
+    end
+    targetTy = F.clamp(targetTy, 0, maxTy);
+    if targetTy ~= ty then
+        pcall(tAp.MoveToRow, targetTy);
+    end
+end
+
+function F.getClipHorizontalBounds()
+    local fAp = akaiFire.clipMatrixAperture;
+    local tAp = mpc.clipMatrixAperture;
+    local tuiW = F.getTuiApertureDims();
+    local fx = fAp.OriginX.value;
+    local tx = tAp.OriginX.value;
+    local okFC, fireGlobalCols = pcall(fAp.GetGlobalColumns);
+    local okTC, tuiGlobalCols = pcall(tAp.GetGlobalColumns);
+    if not okFC or type(fireGlobalCols) ~= "number" then
+        fireGlobalCols = 0;
+    end
+    if not okTC or type(tuiGlobalCols) ~= "number" then
+        tuiGlobalCols = 0;
+    end
+    local wantCols = fireGlobalCols;
+    if fAp.ActiveMatrix.value ~= "Master" then
+        -- Include 1 empty column past active tracks for MPC's "+" Add-Track slot
+        wantCols = F.getNormalTrackCount() + 1;
+    end
+    local fireCols = (fireGlobalCols > 0) and math.min(wantCols, fireGlobalCols) or wantCols;
+    local tuiCols = (tuiGlobalCols > 0) and math.min(wantCols, tuiGlobalCols) or wantCols;
+    local maxFx = math.max(0, fireCols - C.PAD_COLS);
+    local maxTuiX = math.max(0, tuiCols - tuiW);
+    local span = math.max(0, C.PAD_COLS - tuiW);
+    local minTx = F.clamp(fx, 0, maxTuiX);
+    local maxTx = (fx >= maxFx) and maxTuiX or F.clamp(fx + span, 0, maxTuiX);
+    return tuiW, fx, tx, maxFx, maxTuiX, span, minTx, maxTx;
+end
+
+function F.navigateClipHorizontal(dir, bank)
+    local fAp = akaiFire.clipMatrixAperture;
+    local tAp = mpc.clipMatrixAperture;
+    local tuiW, fx, tx, maxFx, maxTuiX, span, minTx, maxTx = F.getClipHorizontalBounds();
+
+    if dir > 0 then
+        if tx < maxTx and tAp.CanMoveRight.value then
+            local targetTx = F.clamp(bank and maxTx or (tx < minTx and minTx or math.min(maxTx, tx + 1)), 0, maxTuiX);
+            if targetTx > tx then
+                pcall(tAp.MoveToColumn, targetTx);
+                F.showNotify(string.format("SCR T%d-%d", targetTx + 1, targetTx + tuiW));
+            end
+        elseif fx < maxFx and fAp.CanMoveRight.value then
+            local targetFx = math.min(maxFx, fx + (bank and tuiW or 1));
+            pcall(fAp.MoveToColumn, targetFx);
+            local newFx = fAp.OriginX.value;
+            local targetTx = F.clamp(newFx + span, 0, maxTuiX);
+            if targetTx ~= tx then
+                pcall(tAp.MoveToColumn, targetTx);
+            end
+        end
+    else
+        if tx > minTx and tAp.CanMoveLeft.value then
+            local targetTx = F.clamp(bank and minTx or (tx > maxTx and maxTx or math.max(minTx, tx - 1)), 0, maxTuiX);
+            if targetTx < tx then
+                pcall(tAp.MoveToColumn, targetTx);
+                F.showNotify(string.format("SCR T%d-%d", targetTx + 1, targetTx + tuiW));
+            end
+        elseif fx > 0 and fAp.CanMoveLeft.value then
+            local targetFx = math.max(0, fx - (bank and tuiW or 1));
+            pcall(fAp.MoveToColumn, targetFx);
+            local newFx = fAp.OriginX.value;
+            local targetTx = F.clamp(newFx, 0, maxTuiX);
+            if targetTx ~= tx then
+                pcall(tAp.MoveToColumn, targetTx);
+            end
+        end
+    end
+end
+
 function F.handleNavButton(note)
     -- Global MPC X / Live III track & plugin preset navigation
     if S.altHeld then
@@ -4748,30 +4979,53 @@ function F.handleNavButton(note)
     end
 
     -- Clip Matrix & Track Control navigation
-    local ap = F.getActiveAperture();
-    if note == C.NOTE_GRID_LEFT then
-        if S.shiftHeld then
-            ap.BankLeft(1);
-        else
-            ap.MoveLeft(1);
+    if S.apertureFollowsTUI then
+        local ap = mpc.clipMatrixAperture;
+        if note == C.NOTE_GRID_LEFT then
+            if S.shiftHeld then
+                ap.BankLeft(1);
+            else
+                ap.MoveLeft(1);
+            end
+        elseif note == C.NOTE_GRID_RIGHT then
+            if S.shiftHeld then
+                ap.BankRight(1);
+            else
+                ap.MoveRight(1);
+            end
+        elseif note == C.NOTE_PAT_UP then
+            if S.shiftHeld then
+                ap.BankUp(1);
+            else
+                ap.MoveUp(1);
+            end
+        elseif note == C.NOTE_PAT_DOWN then
+            if S.shiftHeld then
+                ap.BankDown(1);
+            else
+                ap.MoveDown(1);
+            end
         end
-    elseif note == C.NOTE_GRID_RIGHT then
-        if S.shiftHeld then
-            ap.BankRight(1);
-        else
-            ap.MoveRight(1);
-        end
-    elseif note == C.NOTE_PAT_UP then
-        if S.shiftHeld then
-            ap.BankUp(1);
-        else
-            ap.MoveUp(1);
-        end
-    elseif note == C.NOTE_PAT_DOWN then
-        if S.shiftHeld then
-            ap.BankDown(1);
-        else
-            ap.MoveDown(1);
+    else
+        local fAp = akaiFire.clipMatrixAperture;
+        if note == C.NOTE_GRID_LEFT then
+            F.navigateClipHorizontal(-1, S.shiftHeld);
+        elseif note == C.NOTE_GRID_RIGHT then
+            F.navigateClipHorizontal(1, S.shiftHeld);
+        elseif note == C.NOTE_PAT_UP then
+            if S.shiftHeld then
+                fAp.BankUp(1);
+            else
+                fAp.MoveUp(1);
+            end
+            F.syncTuiVerticalToFire();
+        elseif note == C.NOTE_PAT_DOWN then
+            if S.shiftHeld then
+                fAp.BankDown(1);
+            else
+                fAp.MoveDown(1);
+            end
+            F.syncTuiVerticalToFire();
         end
     end
     F.refreshNavLEDs();
@@ -4861,6 +5115,49 @@ function F.handlePatternRelease()
     S.oledDirty = true;
 end
 
+function F.stepTrackByDelta(delta)
+    if delta == 0 then
+        return;
+    end
+    local count = F.getNormalTrackCount();
+    local curIdx = F.resolveCurrentNormalTrackIndex();
+    if curIdx >= 0 and count > 0 then
+        local targetIdx = F.clamp(curIdx + delta, 0, count - 1);
+        if targetIdx ~= curIdx then
+            mpc.tracks.SetCurrentTrack(mpc.tracks.normalTracks[targetIdx].Name.value);
+            S.pendingRecArmFollow = true;
+        end
+        return;
+    end
+    if delta > 0 then
+        for _ = 1, delta do
+            mpc.tracks.currentTrack.Next();
+        end
+    else
+        for _ = 1, -delta do
+            mpc.tracks.currentTrack.Previous();
+        end
+    end
+    if F.resolveCurrentNormalTrackIndex() >= 0 then
+        S.pendingRecArmFollow = true;
+    end
+end
+
+function F.flushPendingTrackScroll()
+    if S.pendingTrackDelta ~= 0 then
+        local d = S.pendingTrackDelta;
+        S.pendingTrackDelta = 0;
+        F.stepTrackByDelta(d);
+        S.oledDirty = true;
+    elseif S.pendingRecArmFollow and F.elapsedMs(S.lastTrackScrollTime) >= C.REC_ARM_FOLLOW_DELAY_MS then
+        S.pendingRecArmFollow = false;
+        local newIdx = F.resolveCurrentNormalTrackIndex();
+        if newIdx >= 0 then
+            F.followSingleRecArm(newIdx);
+        end
+    end
+end
+
 function F.handleSelectEncoder(rawValue)
     local delta = F.decodeRelativeCC(rawValue);
     if delta == 0 then
@@ -4890,21 +5187,21 @@ function F.handleSelectEncoder(rawValue)
             else
                 ap.MoveUp(-delta);
             end
+            if not S.apertureFollowsTUI then
+                F.syncTuiVerticalToFire();
+            end
             F.refreshNavLEDs();
             F.refreshPadGrid();
         else
-            if delta > 0 then
-                for _ = 1, delta do
-                    mpc.tracks.currentTrack.Next();
-                end
+            local now = akaiFire.timer.Now();
+            if S.pendingTrackDelta == 0
+                and (S.lastTrackScrollTime == 0 or F.elapsedMs(S.lastTrackScrollTime) >= C.TRACK_SCROLL_COALESCE_MS) then
+                S.lastTrackScrollTime = now;
+                F.stepTrackByDelta(delta);
             else
-                for _ = 1, -delta do
-                    mpc.tracks.currentTrack.Previous();
-                end
-            end
-            local newIdx = F.resolveCurrentNormalTrackIndex();
-            if newIdx >= 0 then
-                F.followSingleRecArm(newIdx);
+                S.pendingTrackDelta = S.pendingTrackDelta + delta;
+                S.lastTrackScrollTime = now;
+                return;
             end
         end
     elseif S.padMode == C.MODE_STEP then
@@ -5077,7 +5374,19 @@ function F.pollStateChanges()
     local cU = ap.CanMoveUp.value;
     local cD = ap.CanMoveDown.value;
     local mat = ap.ActiveMatrix.value;
-    if c.ox ~= ox or c.oy ~= oy or c.cL ~= cL or c.cR ~= cR or c.cU ~= cU or c.cD ~= cD or c.mat ~= mat then
+    local tuiOx = c.tuiOx;
+    local tuiOy = c.tuiOy;
+    local tuiCL = c.tuiCL;
+    local tuiCR = c.tuiCR;
+    if not F.isPopupOpen() and (S.padMode == C.MODE_CLIP or S.padMode == C.MODE_TRACK) then
+        local tAp = mpc.clipMatrixAperture;
+        tuiOx = tAp.OriginX.value;
+        tuiOy = tAp.OriginY.value;
+        tuiCL = tAp.CanMoveLeft.value;
+        tuiCR = tAp.CanMoveRight.value;
+    end
+    if c.ox ~= ox or c.oy ~= oy or c.cL ~= cL or c.cR ~= cR or c.cU ~= cU or c.cD ~= cD or c.mat ~= mat
+        or c.tuiOx ~= tuiOx or c.tuiOy ~= tuiOy or c.tuiCL ~= tuiCL or c.tuiCR ~= tuiCR then
         c.ox = ox;
         c.oy = oy;
         c.cL = cL;
@@ -5085,6 +5394,10 @@ function F.pollStateChanges()
         c.cU = cU;
         c.cD = cD;
         c.mat = mat;
+        c.tuiOx = tuiOx;
+        c.tuiOy = tuiOy;
+        c.tuiCL = tuiCL;
+        c.tuiCR = tuiCR;
         F.refreshNavLEDs();
         F.refreshRowLEDs();
         S.oledDirty = true;
@@ -5112,6 +5425,10 @@ end
 
 function akaiFire.HandleMIDINoteOn(channel, note, velocity)
     if channel ~= midiChannel then
+        return;
+    end
+
+    if F.isPreferencesOpen() then
         return;
     end
 
@@ -5255,6 +5572,10 @@ function akaiFire.HandleMIDICC(channel, cc, value)
         return;
     end
 
+    if F.isPreferencesOpen() then
+        return;
+    end
+
     if cc == C.CC_SELECT then
         F.handleSelectEncoder(value);
         return;
@@ -5280,13 +5601,20 @@ function akaiFire.HandleMIDISysex(sysexChars)
 end
 
 function akaiFire.HandleTimer()
+    if S.readyToastPending and not F.isPopupOpen() then
+        S.readyToastPending = false;
+        pcall(mpc.ui.ShowTUIFeedback, "Akai Fire: " .. C.STARTUP_BANNER);
+    end
+
     if C.ENABLE_APERTURE_OVERLAY and not S.apertureShown and not F.isPopupOpen() then
         akaiFire.clipMatrixAperture.Show();
         S.apertureShown = true;
     end
 
     F.advanceLaneSelectMachine();
+    F.advanceAddTrackFallback();
     F.pollMpcPadsForStepCapture();
+    F.flushPendingTrackScroll();
     F.pollStateChanges();
     F.pollClipBridge();
 
@@ -5353,9 +5681,10 @@ function akaiFire.OnLoad()
     -- Optional native Clip Bridge helper (silently ignored when clipbridge_lua.so is absent)
     F.initClipBridge();
 
-    -- Initial hardware sync (avoid ShowTUIFeedback while Preferences popup may own the UI)
+    -- Initial hardware sync (Ready TUI toast is deferred until no popup owns the UI)
     S.notifyText = C.STARTUP_BANNER;
     S.notifyStartTime = now;
+    S.readyToastPending = true;
     S.oledDirty = true;
     F.refreshAllLEDs();
     F.flushPads(true);
@@ -5394,5 +5723,11 @@ function akaiFire.OnUnload()
         S.apertureShown = false;
     end
 
+    S.readyToastPending = false;
+    S.pendingTrackDelta = 0;
+    S.lastTrackScrollTime = 0;
+    S.pendingRecArmFollow = false;
+    S.addTrackPending = false;
+    S.addTrackReqTime = 0;
     S.isLoaded = false;
 end

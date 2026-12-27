@@ -90,3 +90,9 @@ Leverages having **two physical surfaces** simultaneously:
 | **Synthstrom Deluge** | Full scrollable X/Y piano roll across a large pad matrix | Better suited to 16×8+ grids than Fire's 16×4 matrix |
 
 **Recommended direction for Fire + MPC Live:** Combine **OXI One-style Chord/Scale-Degree entry** (fast with one hand directly on the Fire's 16×4 grid) with **Elektron / SQ-64-style Hold-Step + Tap MPC Live Pads** (arbitrary polyphonic chords & velocity capture using the MPC's own 16 pads).
+
+---
+
+## Known MPC 3.11 Limitations & Future Re-enables
+
+- **Clip Matrix aperture outline box (`C.ENABLE_APERTURE_OVERLAY = false`):** Temporarily disabled by default because MPC 3.11.0 hits a `SIGSEGV` when `akaiFire.clipMatrixAperture.Show()` is called on a reloaded script instance after toggling **Unverified Controller Scripts** OFF/ON in Preferences. Re-enable once Akai fixes aperture teardown across script reloads — or optionally gate Load #1 via a process-lifetime counter in `native/clipbridge_lua.so` (only works when Clip Bridge is installed, and Load #2+ would still skip the outline until restart).

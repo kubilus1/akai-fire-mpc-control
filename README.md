@@ -50,16 +50,16 @@ For an interactive visual diagram of every mode, knob bank, LED state, OLED layo
 
 - **Clip Matrix** (16×4 launch grid):
   - Auto-jumps the MPC screen to **Clip Matrix**; tapping **PERFORM** while on another screen returns to **Clip Matrix** first before toggling to **Track Control**.
-  - **Tap Pad**: Launch clip. **`ALT` + Pad**: Select clip & track. **`SHIFT + ALT` + Pad**: Create / delete clip.
+  - **Tap Pad**: Launch clip. **`ALT` + Pad**: Select clip & track. **`SHIFT + ALT` + Pad**: Create / delete clip. **Tap Row 1 `+` pad** (dim white pad right after last active track): Open **New Track** popup (falls back to creating a Drum track; **`SHIFT`**: Plugin, **`ALT`**: Keygroup, **`SHIFT + ALT`**: Audio).
   - **`Hold REC` + Pad**: Arm & queue/start **Overdub** (`+ SHIFT` = **Record**).
   - **`Hold STOP` + Pad**: Stop all clips on that track.
   - **`SOLO 1–4` (4 round left-side buttons)**: **Launch entire row / scene** (`SHIFT`: select row; `ALT`: Insert Row & Capture).
-  - **`PAT ▲/▼`**: Scroll scenes (`SHIFT`: bank by 4). **`GRID ◄/►`**: Scroll tracks (`SHIFT`: bank by 16).
+  - **`PAT ▲/▼`**: Scroll scenes, keeping all 4 Fire rows visible on the MPC screen (`SHIFT`: bank by 4). **`GRID ◄/►`**: Pan the 8-column MPC screen window across the Fire's 16 tracks first, then scroll both together (`SHIFT`: jump by 8 tracks).
 - **Track Control** (16 visible normal tracks):
-  - **Row 1**: Select Track (moves `RecArm` along automatically when exactly one track is armed) · **Row 2**: Mute · **Row 3**: Solo · **Row 4**: Rec Arm
+  - **Row 1**: Select Track (moves `RecArm` along automatically when exactly one track is armed; dim white **`+` pad** after last active track adds a track) · **Row 2**: Mute · **Row 3**: Solo · **Row 4**: Rec Arm
   - **`ALT` + Pad**: Stop that track's clips.
   - **`SOLO 1–4`**: Stop All Clips / Unmute All / Unsolo All / Disarm All (visible 16 tracks).
-  - **`PAT ▲/▼`**: Still scrolls scenes (`SHIFT`: bank by 4). **`GRID ◄/►`**: Scroll tracks (`SHIFT`: bank by 16).
+  - **`PAT ▲/▼`**: Still scrolls scenes, keeping all 4 Fire rows visible on screen (`SHIFT`: bank by 4). **`GRID ◄/►`**: Pans the 8-column screen window across Fire's 16 tracks first, then scrolls both (`SHIFT`: jump by 8 tracks).
 
 ### STEP — Native MPC 16-Step Sequencer (Orange)
 
@@ -241,6 +241,12 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
 - **Row 1**: Current track number & name (or 1.5s notification banner)
 - **Row 2**: Knob mode / bank + active parameter name (`[FINE]` / `MIX S3/4` indicators)
 - **Row 3**: Active parameter value (or contextual mode footer: lane/bank/velocity or clip aperture range)
+
+## Known Limitations & Beta Flags
+
+- **Clip Matrix aperture outline box (`C.ENABLE_APERTURE_OVERLAY = false`):** Disabled by default because MPC 3.11.0 crashes (`SIGSEGV`) if `akaiFire.clipMatrixAperture.Show()` is called after a Preferences hot-reload (firmware dangling-pointer bug). Set `C.ENABLE_APERTURE_OVERLAY = true` in `akaiFire.lua` to re-enable the colored 16×4 outline box on the MPC touchscreen — it is completely stable on normal boots or `systemctl restart acvs`, just avoid toggling Unverified Controller Scripts OFF/ON in Preferences while it is enabled.
+- **No pure-Lua reload-count detection:** MPC creates a fresh sandboxed `lua_State` on every reload with no filesystem persistence (`mpc.filesystem` is empty on Gen 1 standalone), so pure Lua cannot detect whether a prior `Show()` already ran in the current MPC process.
+- **Live `.so` updates:** Do not overwrite `clipbridge_lua.so` in place over SSH while `acvs` is running (can trigger `SIGBUS`). Copy to `/tmp` and `mv` into place, then run `systemctl restart acvs` (or reboot).
 
 ## Validation
 

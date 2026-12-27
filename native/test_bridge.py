@@ -241,6 +241,25 @@ def main() -> int:
                 assert ";38,480,102,200,100" in after, after
                 print("[pass] replace + refresh rx stream:", after)
                 print("[pass] server received header:", srv.replace_headers[0])
+
+                # Reload regression 1: fire_cb_start() called again without fire_cb_stop()
+                funcs["fire_cb_start"](None)
+                reloaded_nostop = wait_for_rx(
+                    funcs,
+                    lambda s: ",1,42," in s and ";36,1920,100,204,75" in s,
+                    timeout=3.0,
+                )
+                print("[pass] reload without stop rx stream:", reloaded_nostop)
+
+                # Reload regression 2: stop + restart on unchanged server state
+                funcs["fire_cb_stop"](None)
+                funcs["fire_cb_start"](None)
+                reloaded_after_stop = wait_for_rx(
+                    funcs,
+                    lambda s: ",1,42," in s and ";36,1920,100,204,75" in s,
+                    timeout=4.0,
+                )
+                print("[pass] reload after stop rx stream:", reloaded_after_stop)
             finally:
                 srv.stop()
         finally:

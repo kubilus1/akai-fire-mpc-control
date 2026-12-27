@@ -1356,6 +1356,7 @@
               <li><strong>Smart screen jump:</strong> Entering Clip Matrix switches MPC to <code>"Clip Matrix"</code>. Tapping <kbd class="key-orange">PERFORM</kbd> from another screen brings MPC back to Clip Matrix first; tapping it again while there toggles <strong>Track Control</strong>.</li>
               <li><strong>Overdub-first capture:</strong> Hold <kbd class="key-red">REC</kbd> + tap any pad to arm the track &amp; queue Overdub (add <kbd>SHIFT</kbd> for fresh Record). Hold <kbd class="key-orange">STOP</kbd> + tap to stop that track's clips.</li>
               <li><strong>Row / Scene launch:</strong> Tap the 4 left round <kbd>SOLO 1&ndash;4</kbd> buttons to <strong>launch that entire row / scene</strong> (<kbd>SHIFT</kbd>: select row; <kbd>ALT</kbd>: capture a new scene row via <code>InsertRowAndCapture</code>). <kbd>SHIFT</kbd> + <kbd>ALT</kbd> + pad creates or deletes a clip.</li>
+              <li><strong>Add Track (Row 1 <code>+</code> pad):</strong> In both <strong>Clip Matrix</strong> and <strong>Track Control</strong>, the dim white Row 1 pad right after the last active track opens MPC&rsquo;s <strong>New Track</strong> popup (falls back to creating a Drum track; <kbd>SHIFT</kbd>: Plugin, <kbd>ALT</kbd>: Keygroup, <kbd>SHIFT</kbd>+<kbd>ALT</kbd>: Audio).</li>
             </ul>
           </article>
 
@@ -1858,7 +1859,7 @@
               <tr>
                 <td><kbd>GRID ◄/►</kbd></td>
                 <td>Mode-specific scroll / bank</td>
-                <td>Bank 16 / MPC octDown&middot;Up</td>
+                <td>Bank 8 / MPC octDown&middot;Up</td>
                 <td><strong>Global Prev / Next Track</strong></td>
                 <td>&mdash;</td>
               </tr>
@@ -1989,7 +1990,7 @@ python3 tools/validate_script.py</pre>
               <li>Toggle <strong>Unverified Controller Scripts</strong> <strong>ON</strong>.</li>
               <li>Immediately press <strong><code>MAIN</code></strong> as your very next action.</li>
             </ol>
-            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>.</p>
+            <p class="muted" style="margin:0; font-size:0.8rem;">Alternatives: reboot, or restart via Developer Mode SSH: <code>systemctl restart acvs</code>. Note: <code>C.ENABLE_APERTURE_OVERLAY</code> (the Clip Matrix outline box) is off by default for hot-reload stability &mdash; set it to <code>true</code> in <code>akaiFire.lua</code> if you always reload via reboot / <code>systemctl restart acvs</code>.</p>
           </div>
         </div>
 
@@ -2370,16 +2371,16 @@ ssh -t root@&lt;mpc-ip&gt; "sh /data/mpc-addins/clip-bridge/uninstall.sh"</pre>
         if (part === 'patnav') return {
           title: 'PAT ▲ / ▼ Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Scroll Scenes Up / Down.' : (m === 'step' ? 'Next / Prev Drum Bank A-H.' : ((m === 'dseq' || m === 'mseq') ? 'Explicit 4-row pages: ▲ higher (P1→P32), ▼ lower (P32→P1).' : (m === 'pseq' ? 'Octave Up / Down (1-6).' : (m === 'drum' ? 'Toggle bank group A-D <-> E-H.' : 'Octave Up / Down (±12).')))),
-          shift: m === 'clip' || m === 'track' ? 'Bank Scenes by 4.' : (m === 'step' ? 'Native Step Seq PAD+ / PAD- (fKey6 / fKey5).' : ((m === 'dseq' || m === 'mseq') ? 'Rotate active lane steps ±1.' : (m === 'pseq' ? 'Transpose Scale Root ±1 semitone.' : (m.indexOf('note') === 0 ? 'Semitone Up / Down (±1).' : 'Same as tap.')))),
+          tap: m === 'clip' || m === 'track' ? 'Scroll Scenes Up / Down (keeps all 4 Fire rows visible on MPC screen).' : (m === 'step' ? 'Next / Prev Drum Bank A-H.' : ((m === 'dseq' || m === 'mseq') ? 'Explicit 4-row pages: ▲ higher (P1→P32), ▼ lower (P32→P1).' : (m === 'pseq' ? 'Octave Up / Down (1-6).' : (m === 'drum' ? 'Toggle bank group A-D <-> E-H.' : 'Octave Up / Down (±12).')))),
+          shift: m === 'clip' || m === 'track' ? 'Bank Scenes by 4 (scrolls MPC screen if needed).' : (m === 'step' ? 'Native Step Seq PAD+ / PAD- (fKey6 / fKey5).' : ((m === 'dseq' || m === 'mseq') ? 'Rotate active lane steps ±1.' : (m === 'pseq' ? 'Transpose Scale Root ±1 semitone.' : (m.indexOf('note') === 0 ? 'Semitone Up / Down (±1).' : 'Same as tap.')))),
           alt: 'Global: Previous / Next Plugin Preset (shows name on OLED).',
           hold: 'Single press action.'
         };
         if (part === 'gridnav') return {
           title: 'GRID ◄ / ► Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Scroll Tracks Left / Right.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars across full clip/sequence length (up to 256+ bars / 8,192 steps).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
-          shift: m === 'clip' || m === 'track' ? 'Bank Track Strip by 16.' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
+          tap: m === 'clip' || m === 'track' ? 'Pan 8-col MPC screen across Fire 16 tracks first, then scroll both together.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars across full clip/sequence length (up to 256+ bars / 8,192 steps).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
+          shift: m === 'clip' || m === 'track' ? 'Jump Track Window by 8 (flip left/right half of Fire, then bank).' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
           alt: 'Global: Previous / Next Track (works in every mode).',
           hold: 'Single press action.'
         };

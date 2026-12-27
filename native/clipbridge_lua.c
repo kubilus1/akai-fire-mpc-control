@@ -43,6 +43,7 @@
 #define CB_MAX_BATCH_NOTES 512
 #define CB_CONNECT_MS      800
 #define CB_IO_TIMEOUT_MS   1500
+#define CB_POLL_SLICE_MS   50
 #define CB_OFFLINE_WAIT_MS 2000
 #define CB_ACTIVE_POLL_MS  250
 #define CB_IDLE_POLL_MS    1500
@@ -82,6 +83,8 @@ static uint32_t g_snap_seq = 0;
 static uint32_t g_last_polled_seq = 0;
 static char g_snap_buf[CB_SNAP_BUF_SIZE];
 static size_t g_snap_len = 0;
+static char g_prev_key[128];
+static char g_prev_body[CB_SNAP_BUF_SIZE];
 
 static char g_rx_buf[CB_SNAP_BUF_SIZE];
 static size_t g_rx_len = 0;
@@ -136,17 +139,15 @@ static void publish_snapshot(const char *body_after_seq, uint32_t cmd_ack,
                              int ready, uint32_t epoch, uint32_t rev,
                              int sel_col, int sel_row, int seq_mode, int64_t clip_len,
                              int force_publish) {
-    static char prev_key[128];
-    static char prev_body[CB_SNAP_BUF_SIZE];
     char key[128];
     snprintf(key, sizeof(key), "%u,%d,%u,%u,%d,%d,%d,%" PRId64,
              cmd_ack, ready, epoch, rev, sel_col, sel_row, seq_mode, clip_len);
 
-    if (!force_publish && strcmp(key, prev_key) == 0 && strcmp(body_after_seq, prev_body) == 0) {
+    if (!force_publish && strcmp(key, g_prev_key) == 0 && strcmp(body_after_seq, g_prev_body) == 0) {
         return;
     }
-    snprintf(prev_key, sizeof(prev_key), "%s", key);
-    snprintf(prev_body, sizeof(prev_body), "%s", body_after_seq);
+    snprintf(g_prev_key, sizeof(g_prev_key), "%s", key);
+    snprintf(g_prev_body, sizeof(g_prev_body), "%s", body_after_seq);
 
     pthread_mutex_lock(&g_mu);
     g_snap_seq++;
@@ -231,7 +232,7 @@ static int wait_fd(int fd, short events, int timeout_ms) {
         pfd.fd = fd;
         pfd.events = events;
         pfd.revents = 0;
-        int rc = poll(&pfd, 1, (int)(rem > 500 ? 500 : rem));
+        int rc = poll(&pfd, 1, (int)(rem > CB_POLL_SLICE_MS ? CB_POLL_SLICE_MS : rem));
         if (rc < 0) {
             if (errno == EINTR) {
                 continue;
@@ -694,7 +695,7 @@ static void *worker_main(void *arg) {
 
         int64_t now = now_ms();
         if (now >= next_poll_at) {
-            int io_err = do_sync_and_publish(&conn, cmd_ack, 0, &last_rev, &last_col, &last_row);
+            int io_err = do_sync_and_publish(&conn, cmd_ack, (last_rev == 0) ? 1 : 0, &last_rev, &last_col, &last_row);
             if (io_err < 0) {
                 conn_close(&conn);
                 if (!published_offline) {
@@ -732,6 +733,13 @@ CB_EXPORT int fire_cb_start(void *L) {
     (void)L;
     pthread_mutex_lock(&g_mu);
     if (g_running) {
+        /* Hot-reload without prior stop: force re-delivery to the new Lua VM. */
+        g_active = 0;
+        g_last_polled_seq = 0;
+        g_rx_len = 0;
+        g_rx_pos = 0;
+        g_tx_len = 0;
+        pthread_cond_signal(&g_cv);
         pthread_mutex_unlock(&g_mu);
         return 0;
     }
@@ -743,6 +751,8 @@ CB_EXPORT int fire_cb_start(void *L) {
     g_last_polled_seq = 0;
     g_snap_len = 0;
     g_snap_buf[0] = '\0';
+    g_prev_key[0] = '\0';
+    g_prev_body[0] = '\0';
     g_rx_len = 0;
     g_rx_pos = 0;
     g_tx_len = 0;
@@ -778,6 +788,11 @@ CB_EXPORT int fire_cb_stop(void *L) {
     unlink(g_snap_tmp_path);
     unlink(g_snap_path);
     return 0;
+}
+
+__attribute__((destructor))
+static void fire_cb_on_dlclose(void) {
+    fire_cb_stop(NULL);
 }
 
 /*
