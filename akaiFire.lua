@@ -352,6 +352,8 @@ S.apertureFollowsTUI = false;
 S.apertureShown = false;
 S.allowApertureOverlay = false;
 S.previousScreenMode = "Clip Matrix";
+S.lastNormalTrackName = "";
+S.lastMasterTrackName = "";
 
 -- Native MPC Step Sequencer state
 S.modeBeforeStep = "";
@@ -593,6 +595,18 @@ function F.getNormalTrackCount()
     return count;
 end
 
+function F.getMasterTrackCount()
+    local count = F.clamp(mpc.tracks.masterTracks.Count.value or 0, 0, 128);
+    while count < 128 do
+        local name = mpc.tracks.masterTracks[count].Name.value;
+        if name == nil or name == "" then
+            break;
+        end
+        count = count + 1;
+    end
+    return count;
+end
+
 function F.resolveCurrentNormalTrackIndex()
     local count = F.getNormalTrackCount();
     if count <= 0 then
@@ -611,6 +625,39 @@ function F.resolveCurrentNormalTrackIndex()
         end
     end
     return -1;
+end
+
+function F.resolveCurrentMasterTrackIndex(normalCount)
+    local count = F.getMasterTrackCount();
+    if count <= 0 then
+        return -1;
+    end
+    local curName = mpc.tracks.currentTrack.Name.value;
+    local rawIdx = (mpc.tracks.currentTrack.Index.value or -1) - (normalCount or F.getNormalTrackCount());
+    if rawIdx >= 0 and rawIdx < count then
+        if mpc.tracks.masterTracks[rawIdx].Name.value == curName then
+            return rawIdx;
+        end
+    end
+    for i = 0, count - 1 do
+        if mpc.tracks.masterTracks[i].Name.value == curName then
+            return i;
+        end
+    end
+    return -1;
+end
+
+function F.findTrackNameInPool(pool, count, wantName)
+    if wantName == nil or wantName == "" or count <= 0 then
+        return nil;
+    end
+    for i = 0, count - 1 do
+        local name = pool[i].Name.value;
+        if name == wantName then
+            return name;
+        end
+    end
+    return nil;
 end
 
 function F.followSingleRecArm(targetNormalIdx)
@@ -757,6 +804,8 @@ function F.resetState()
     S.addTrackPending = false;
     S.addTrackReqTime = 0;
     S.previousScreenMode = "Clip Matrix";
+    S.lastNormalTrackName = "";
+    S.lastMasterTrackName = "";
 
     S.modeBeforeStep = "";
     S.nativeStepLane = 0;
@@ -1871,6 +1920,10 @@ function F.refreshClipPads()
             for row = 1, C.PAD_ROWS - 1 do
                 F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 0, 0);
             end
+        elseif isNormalMatrix and gCol > normalCount then
+            for row = 0, C.PAD_ROWS - 1 do
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 0, 0);
+            end
         else
             local trackArmed = false;
             if isNormalMatrix and gCol >= 0 and gCol < normalCount then
@@ -2671,11 +2724,17 @@ end
 
 function F.handleClipPad(col, row)
     local ap = akaiFire.clipMatrixAperture;
-    if ap.ActiveMatrix.value ~= "Master" and ap.ToGlobalColumn(col) == F.getNormalTrackCount() then
-        if row == 0 and not S.stopHeld and not S.recHeld then
-            F.triggerAddTrack();
+    if ap.ActiveMatrix.value ~= "Master" then
+        local gCol = ap.ToGlobalColumn(col);
+        local normalCount = F.getNormalTrackCount();
+        if gCol == normalCount then
+            if row == 0 and not S.stopHeld and not S.recHeld then
+                F.triggerAddTrack();
+            end
+            return;
+        elseif gCol > normalCount then
+            return;
         end
-        return;
     end
     if S.stopHeld then
         S.trackStoppedWhileStop = true;
@@ -4651,8 +4710,42 @@ function F.toggleActiveMatrix()
     end
     local ap = akaiFire.clipMatrixAperture;
     local nextMat = (ap.ActiveMatrix.value == "Master") and "Normal" or "Master";
-    ap.ActiveMatrix.value = nextMat;
+    local curName = mpc.tracks.currentTrack.Name.value or "";
+    local normalCount = F.getNormalTrackCount();
+    local masterCount = F.getMasterTrackCount();
+
+    if nextMat == "Master" then
+        if F.resolveCurrentNormalTrackIndex() >= 0 and curName ~= "" then
+            S.lastNormalTrackName = curName;
+        end
+        ap.ActiveMatrix.value = "Master";
+        if F.resolveCurrentMasterTrackIndex(normalCount) < 0 and masterCount > 0 then
+            local target = F.findTrackNameInPool(mpc.tracks.masterTracks, masterCount, S.lastMasterTrackName)
+                or mpc.tracks.masterTracks[0].Name.value;
+            if target ~= nil and target ~= "" then
+                mpc.tracks.SetCurrentTrack(target);
+                S.pendingRecArmFollow = false;
+            end
+        end
+    else
+        if F.resolveCurrentMasterTrackIndex(normalCount) >= 0 and curName ~= "" then
+            S.lastMasterTrackName = curName;
+        end
+        ap.ActiveMatrix.value = "Normal";
+        if F.resolveCurrentNormalTrackIndex() < 0 and normalCount > 0 then
+            local target = F.findTrackNameInPool(mpc.tracks.normalTracks, normalCount, S.lastNormalTrackName)
+                or mpc.tracks.normalTracks[0].Name.value;
+            if target ~= nil and target ~= "" then
+                mpc.tracks.SetCurrentTrack(target);
+                S.pendingRecArmFollow = false;
+            end
+        end
+    end
+
     F.showNotify("MATRIX: " .. string.upper(nextMat));
+    F.refreshNavLEDs();
+    F.refreshRowLEDs();
+    F.refreshPadGrid();
     S.oledDirty = true;
 end
 
@@ -5319,13 +5412,26 @@ function F.stepTrackByDelta(delta)
     if delta == 0 then
         return;
     end
-    local count = F.getNormalTrackCount();
-    local curIdx = F.resolveCurrentNormalTrackIndex();
-    if curIdx >= 0 and count > 0 then
-        local targetIdx = F.clamp(curIdx + delta, 0, count - 1);
-        if targetIdx ~= curIdx then
-            mpc.tracks.SetCurrentTrack(mpc.tracks.normalTracks[targetIdx].Name.value);
-            S.pendingRecArmFollow = true;
+    local normalCount = F.getNormalTrackCount();
+    local masterCount = F.getMasterTrackCount();
+    local totalCount = normalCount + masterCount;
+    local curAllIdx = F.resolveCurrentNormalTrackIndex();
+    if curAllIdx < 0 then
+        local curMasterIdx = F.resolveCurrentMasterTrackIndex(normalCount);
+        if curMasterIdx >= 0 then
+            curAllIdx = normalCount + curMasterIdx;
+        end
+    end
+    if curAllIdx >= 0 and totalCount > 0 then
+        local targetAllIdx = F.clamp(curAllIdx + delta, 0, totalCount - 1);
+        if targetAllIdx ~= curAllIdx then
+            if targetAllIdx < normalCount then
+                mpc.tracks.SetCurrentTrack(mpc.tracks.normalTracks[targetAllIdx].Name.value);
+                S.pendingRecArmFollow = true;
+            else
+                mpc.tracks.SetCurrentTrack(mpc.tracks.masterTracks[targetAllIdx - normalCount].Name.value);
+                S.pendingRecArmFollow = false;
+            end
         end
         return;
     end
@@ -5338,9 +5444,7 @@ function F.stepTrackByDelta(delta)
             mpc.tracks.currentTrack.Previous();
         end
     end
-    if F.resolveCurrentNormalTrackIndex() >= 0 then
-        S.pendingRecArmFollow = true;
-    end
+    S.pendingRecArmFollow = (F.resolveCurrentNormalTrackIndex() >= 0);
 end
 
 function F.flushPendingTrackScroll()
@@ -5831,6 +5935,7 @@ function akaiFire.OnLoad()
     ap.SetRows(C.PAD_ROWS);
     ap.SetFollowsTUI(false);
     ap.SetFollowsTUIActiveMatrix(false);
+    ap.ActiveMatrix.value = "Normal";
     ap.SetLabel("Akai Fire");
     S.allowApertureOverlay = C.ENABLE_APERTURE_OVERLAY;
     S.apertureShown = false;

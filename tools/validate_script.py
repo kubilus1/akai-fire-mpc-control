@@ -172,6 +172,8 @@ ALLOWED_MPC_MEMBERS = {
     "tracks.currentTrack.currentInstrument.Index",
     "tracks.normalTracks",
     "tracks.normalTracks.Count",
+    "tracks.masterTracks",
+    "tracks.masterTracks.Count",
     "engineMode.CurrentMode",
     "engineMode.CurrentPopup",
     "engineMode.RequestModeChange",
