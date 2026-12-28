@@ -1170,6 +1170,8 @@
               <button class="switch-pill" data-mode="mseq">Grid: Piano</button>
               <button class="switch-pill" data-mode="pseq">Grid: Chord</button>
               <button class="switch-pill" data-mode="drum">64-Pad Drums</button>
+              <button class="switch-pill" data-mode="dprf">Drum: 16-Lvl / Roll</button>
+              <button class="switch-pill" data-mode="arpp">Live Arp Deck</button>
               <button class="switch-pill" data-mode="note_4th">Note: 4ths</button>
               <button class="switch-pill" data-mode="note_piano">Note: Piano</button>
             </div>
@@ -1671,7 +1673,7 @@
             <div class="card-header">
               <div>
                 <h3>DRUM &mdash; 64-Pad Virtual Pads</h3>
-                <p class="muted" style="margin:0;">Direct low-latency mapping &middot; 4 MPC pad banks side-by-side</p>
+                <p class="muted" style="margin:0;">Direct low-latency mapping &middot; 4 MPC pad banks side-by-side (does not change MPC screen)</p>
               </div>
               <span class="badge badge-amber">Orange LED</span>
             </div>
@@ -1692,9 +1694,55 @@
             </div>
 
             <ul class="card-bullets">
-              <li><strong>Instant 64-pad reach:</strong> Play four full 4&times;4 MPC banks simultaneously without bank-switching mid-groove.</li>
+              <li><strong>Instant 64-pad reach:</strong> Play four full 4&times;4 MPC banks simultaneously without bank-switching mid-groove (displays <code>PADS</code> on melodic tracks).</li>
+              <li><strong>Non-intrusive toggle:</strong> Tap <kbd class="key-red">DRUM</kbd> again to flip to <strong>Live Performance Hub</strong> (<code>DPRF</code> / <code>ARPP</code>) without leaving Grid View. Use <kbd>SHIFT</kbd>+<kbd>ALT</kbd>+<kbd>DRUM</kbd> to jump to <strong>Main Mode</strong>.</li>
               <li><strong>Fast bank swaps:</strong> <kbd>PAT ▲/▼</kbd> toggles <code>A&ndash;D &harr; E&ndash;H</code>. <kbd>GRID ◄/►</kbd> steps bank-by-bank through <code>A&ndash;H</code>.</li>
-              <li><strong>Pad colours mirrored live:</strong> Reads <code>pads.virtual[0..127].Colour</code> so your MPC kit colours stay in sync on the Fire.</li>
+            </ul>
+          </article>
+
+          <!-- 4B. DRUM PERF (DPRF 8+8) -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>DRUM (Toggle) / NOTE on Drums &mdash; 8+8 Drum 16-Lvl &amp; Roll (<code>DPRF</code>)</h3>
+                <p class="muted" style="margin:0;">Two full 4&times;4 drum banks live + Note Repeat / Rhythm + 16-Level fixed velocity</p>
+              </div>
+              <span class="badge badge-red">Red LED</span>
+            </div>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#f97316"></span>Cols 0&ndash;7: 2 Drum Banks (A+B)</span>
+              <span class="legend-item"><span class="swatch" style="background:#eab308"></span>R0 Cols 8&ndash;15: Roll Rates 1/4&ndash;1/64</span>
+              <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>R1: ON/HOLD/LATCH/RHY/PAT/VEL/16L</span>
+              <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>R2&ndash;R3: 16-Level Vel (6%&ndash;100%)</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Play two banks at once:</strong> Left half (<code>Cols 0&ndash;7</code>) keeps two full 4&times;4 banks (<code>A+B</code>, <code>C+D</code>, <code>E+F</code>, or <code>G+H</code>) live via zero-latency virtual pads. <kbd>SOLO 1&ndash;4</kbd> jumps between pairs.</li>
+              <li><strong>Live rolls &amp; fills:</strong> Hold <strong>HOLD ROLL</strong> (<code>Col 9, Row 1</code>) for momentary Note Repeat while playing the kit; tap <code>1/4</code>&ndash;<code>1/64</code> on Row 0 to switch roll speed live.</li>
+              <li><strong>16-Level Velocity &amp; popup:</strong> Right-half Rows 2&ndash;3 trigger the active drum pad across 16 fixed velocities (6% ghost hits &rarr; 100%). <code>Col 15, Row 1</code> opens MPC's native <strong>Sixteen Level</strong> popup (<kbd>SHIFT</kbd>: <strong>Arpeggiator</strong>).</li>
+            </ul>
+          </article>
+
+          <!-- 4C. MELODIC LIVE ARP DECK (ARPP) -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>DRUM (Toggle) on Melodic &mdash; Live Arp Deck (<code>ARPP</code>)</h3>
+                <p class="muted" style="margin:0;">2-row tactile MPC Arpeggiator deck above a 32-pad chromatic playing strip</p>
+              </div>
+              <span class="badge badge-red">Red LED</span>
+            </div>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>R0: ON/LATCH/MODE/UI + Action + Rate</span>
+              <span class="legend-item"><span class="swatch" style="background:#a855f7"></span>R1: Oct 1&ndash;4 + Presets + PAT&minus;/+ + Vel</span>
+              <span class="legend-item"><span class="swatch" style="background:#2563eb"></span>R2&ndash;R3: 32-Pad 4ths Strip (C Blue)</span>
+            </div>
+
+            <ul class="card-bullets">
+              <li><strong>Two-handed live arp performance:</strong> Hold chords on the bottom 32-pad Isomorphic 4ths strip (Rows 2&ndash;3) while your other hand switches <code>ARP/RPT/RHY/PAT</code>, rates <code>1/4&ndash;1/64</code>, octaves <code>1&ndash;4</code>, latch, and presets on Rows 0&ndash;1.</li>
+              <li><strong>Track-aware auto-switching:</strong> Turning <kbd>SELECT</kbd> between a Drum track and a Plugin/Keygroup track seamlessly flips between <code>DPRF</code> and <code>ARPP</code> with zero stuck notes.</li>
             </ul>
           </article>
 
@@ -1965,14 +2013,14 @@
               </tr>
               <tr>
                 <td><kbd class="key-orange">DRUM</kbd></td>
-                <td>64-Pad Virtual Pads (2nd tap: Main Mode)</td>
+                <td>64-Pad Virtual Pads &harr; Live Perf Hub (<code>DPRF</code> / <code>ARPP</code>)<br><span class="muted" style="font-size:0.75rem;">(never leaves Grid View)</span></td>
                 <td>Pad Mixer</td>
                 <td>Pad Mute</td>
-                <td>&mdash;</td>
+                <td><strong>Main Mode</strong></td>
               </tr>
               <tr>
                 <td><kbd class="key-orange">NOTE</kbd></td>
-                <td>4ths &harr; Stacked Piano</td>
+                <td>4ths &harr; Stacked Piano<br><span class="muted" style="font-size:0.75rem;">(Drum tracks: auto-shows <code>DPRF</code>)</span></td>
                 <td>Track Edit</td>
                 <td>Pad Perform</td>
                 <td>&mdash;</td>
@@ -2505,8 +2553,10 @@ bash native/build.sh armv7</pre>
         dseq: { tag: 'DSEQ', row3: 'B1 P1 A01 AUTO 1/16', name: 'Grid Sequencer (Drum)', keys: ['STEP', 'STEP'], joiner: ' \u2192 ', hint: 'Tap STEP again on a Drum track (Red LED).' },
         mseq: { tag: 'MSEQ', row3: 'B1 P16 C3 AUTO 1/16', name: 'Grid Sequencer (Piano Roll)', keys: ['STEP', 'STEP'], joiner: ' \u2192 ', hint: 'Tap STEP again on a Plugin / Keygroup / MIDI track (Red LED).' },
         pseq: { tag: 'PSEQ', row3: 'B1 C Minor O3 1/16', name: 'Grid Sequencer (Chord)', keys: ['SHIFT', 'ALT', 'STEP'], joiner: ' + ', hint: 'Hold SHIFT + ALT and tap STEP on a non-Drum track (Red LED).' },
-        drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode', keys: ['DRUM'], joiner: ' + ', hint: 'Tap to play 64 pads (2nd tap jumps MPC to Main Mode).' },
-        note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)', keys: ['NOTE'], joiner: ' + ', hint: 'Tap to enter Isomorphic 4ths (Orange LED).' },
+        drum: { tag: 'DRUM', row3: 'BANK A-D  CUR:A', name: '64-Pad Drum Mode', keys: ['DRUM'], joiner: ' + ', hint: 'Tap to play 64 pads (Orange LED). Keeps current MPC screen.' },
+        dprf: { tag: 'DPRF', row3: 'A+B A01 RPT 1/16', name: '8+8 Drum 16-Level / Roll', keys: ['DRUM', 'DRUM'], joiner: ' \u2192 ', hint: 'Tap DRUM again on a Drum track (Red LED) — or press NOTE on a Drum track.' },
+        arpp: { tag: 'ARPP', row3: 'ARP:ON 1/16 O2 L', name: 'Live Arpeggiator Deck', keys: ['DRUM', 'DRUM'], joiner: ' \u2192 ', hint: 'Tap DRUM again on a Plugin / Keygroup / MIDI track (Red LED).' },
+        note_4th: { tag: 'NT4TH', row3: '4TH A01-B15', name: 'Note Mode (Isomorphic 4ths)', keys: ['NOTE'], joiner: ' + ', hint: 'Tap on a melodic track (Orange LED · Blue/White/Purple). Auto-switches to DPRF on Drum tracks.' },
         note_piano: { tag: 'PIANO', row3: 'PNO A01-D03', name: 'Note Mode (Stacked Piano)', keys: ['NOTE', 'NOTE'], joiner: ' \u2192 ', hint: 'Tap NOTE again to toggle 4ths \u2194 Stacked Piano (Red LED).' }
       };
 
@@ -2522,7 +2572,8 @@ bash native/build.sh armv7</pre>
         if (m === 'dseq' || m === 'mseq') return alt ? ['SWING','SHIFT','PAN','SND 1'] : ['EUC','LEN','ROT','VOL'];
         if (m === 'pseq') return alt ? ['ROOT','OCT','PROB','VOL'] : ['SCALE','CHORD','GATE','STRUM'];
         if (m === 'drum') return alt ? ['VAR','OCT','LEN','SWING'] : ['P VOL','P PAN','T VOL','SND 1'];
-        if (m === 'note_4th' || m === 'note_piano') return alt ? ['VOL','PAN','SND 1','SND 2'] : ['VAR','OCT','LEN','SWING'];
+        if (m === 'dprf') return alt ? ['VAR','OCT','T VOL','SND 1'] : ['P VOL','P PAN','LEN','SWING'];
+        if (m === 'arpp' || m === 'note_4th' || m === 'note_piano') return alt ? ['VOL','PAN','SND 1','SND 2'] : ['VAR','OCT','LEN','SWING'];
         return alt ? ['VOL','PAN','SND 3','SND 4'] : ['VOL','PAN','SND 1','SND 2'];
       }
 
@@ -2556,7 +2607,7 @@ bash native/build.sh armv7</pre>
           title: 'SELECT Encoder & Push',
           sub: MODE_META[m].name,
           tap: 'Prev / Next Track (all modes) · Push: Data Dial Press.',
-          shift: m === 'clip' || m === 'track' ? 'Scroll Scenes · Push: Tap Tempo.' : (m === 'step' ? 'Step Bank < > (A-H) · Push: Tap Tempo.' : ((m === 'dseq' || m === 'mseq') ? 'Adjust lane length (AUTO or 1-64) · Push: Tap Tempo.' : (m === 'pseq' ? 'Cycle Scale Root (C-B) · Push: Tap Tempo.' : (m === 'drum' ? 'Toggle A-D / E-H · Push: Tap Tempo.' : 'Semitone ±1 · Push: Tap Tempo.')))),
+          shift: m === 'clip' || m === 'track' ? 'Scroll Scenes · Push: Tap Tempo.' : (m === 'step' ? 'Step Bank < > (A-H) · Push: Tap Tempo.' : ((m === 'dseq' || m === 'mseq') ? 'Adjust lane length (AUTO or 1-64) · Push: Tap Tempo.' : (m === 'pseq' ? 'Cycle Scale Root (C-B) · Push: Tap Tempo.' : (m === 'drum' ? 'Toggle A-D / E-H · Push: Tap Tempo.' : (m === 'dprf' ? 'Step bank pair A+B..G+H · Push: Tap Tempo.' : 'Semitone ±1 · Push: Tap Tempo.'))))),
           alt: 'Acts as MPC Data Dial · Push: Jump to Clip Matrix.',
           hold: 'Hold PAT/SONG + Turn: adjust BPM (±1.0, with SHIFT: ±0.1).'
         };
@@ -2571,24 +2622,24 @@ bash native/build.sh armv7</pre>
         if (part === 'patnav') return {
           title: 'PAT ▲ / ▼ Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Scroll Scenes Up / Down (keeps all 4 Fire rows visible on MPC screen).' : (m === 'step' ? 'Next / Prev Drum Bank A-H.' : ((m === 'dseq' || m === 'mseq') ? 'Explicit 4-row pages: ▲ higher (P1→P32), ▼ lower (P32→P1).' : (m === 'pseq' ? 'Octave Up / Down (1-6).' : (m === 'drum' ? 'Toggle bank group A-D <-> E-H.' : 'Octave Up / Down (±12).')))),
-          shift: m === 'clip' || m === 'track' ? 'Bank Scenes by 4 (scrolls MPC screen if needed).' : (m === 'step' ? 'Native Step Seq PAD+ / PAD- (fKey6 / fKey5).' : ((m === 'dseq' || m === 'mseq') ? 'Rotate active lane steps ±1.' : (m === 'pseq' ? 'Transpose Scale Root ±1 semitone.' : (m.indexOf('note') === 0 ? 'Semitone Up / Down (±1).' : 'Same as tap.')))),
+          tap: m === 'clip' || m === 'track' ? 'Scroll Scenes Up / Down (keeps all 4 Fire rows visible on MPC screen).' : (m === 'step' ? 'Next / Prev Drum Bank A-H.' : ((m === 'dseq' || m === 'mseq') ? 'Explicit 4-row pages: ▲ higher (P1→P32), ▼ lower (P32→P1).' : (m === 'pseq' ? 'Octave Up / Down (1-6).' : (m === 'drum' ? 'Toggle bank group A-D <-> E-H.' : (m === 'dprf' ? 'Step bank pair A+B..G+H.' : 'Octave Up / Down (±12).'))))),
+          shift: m === 'clip' || m === 'track' ? 'Bank Scenes by 4 (scrolls MPC screen if needed).' : (m === 'step' ? 'Native Step Seq PAD+ / PAD- (fKey6 / fKey5).' : ((m === 'dseq' || m === 'mseq') ? 'Rotate active lane steps ±1.' : (m === 'pseq' ? 'Transpose Scale Root ±1 semitone.' : ((m.indexOf('note') === 0 || m === 'arpp') ? 'Semitone Up / Down (±1).' : 'Same as tap.')))),
           alt: 'Global: Previous / Next Plugin Preset (shows name on OLED).',
           hold: 'Single press action.'
         };
         if (part === 'gridnav') return {
           title: 'GRID ◄ / ► Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' || m === 'track' ? 'Pan 8-col MPC screen across Fire 16 tracks first, then scroll both together.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars across full clip/sequence length (up to 256+ bars / 8,192 steps).' : (m === 'drum' ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
-          shift: m === 'clip' || m === 'track' ? 'Jump Track Window by 8 (flip left/right half of Fire, then bank).' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : (m.indexOf('note') === 0 ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
+          tap: m === 'clip' || m === 'track' ? 'Pan 8-col MPC screen across Fire 16 tracks first, then scroll both together.' : (m === 'step' ? 'Native Step Seq BAR- / BAR+ (fKey2 / fKey3).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Page Bars across full clip/sequence length (up to 256+ bars / 8,192 steps).' : ((m === 'drum' || m === 'dprf') ? 'Prev / Next Pad Bank A-H.' : 'Octave Down / Up (±12).'))),
+          shift: m === 'clip' || m === 'track' ? 'Jump Track Window by 8 (flip left/right half of Fire, then bank).' : (m === 'step' ? 'Step Sequencer bank A-H (< > next to Time Div).' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? 'Cycle Step Resolution: 1/8, 1/16, 1/32.' : ((m.indexOf('note') === 0 || m === 'arpp') ? 'Triggers MPC octDown / octUp.' : 'Same as tap.'))),
           alt: 'Global: Previous / Next Track (works in every mode).',
           hold: 'Single press action.'
         };
         if (part === 'solo') return {
           title: 'SOLO 1-4 Side Buttons',
           sub: MODE_META[m].name,
-          tap: m === 'clip' ? 'Launch entire Row / Scene 1–4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'STEP < / STEP > (banks A-H) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.'))))),
-          shift: m === 'clip' ? 'Select scene row.' : (m === 'step' ? 'TC Division: 1/8, 1/16, 1/16T, 1/32.' : ((m === 'dseq' || m === 'mseq') ? 'Clear lane (all 64 steps) & reset length to AUTO.' : (m === 'pseq' ? '3: Clear all 64 steps · 4: Rotate +1 step.' : (m.indexOf('note') === 0 ? 'Jump directly to register pages P4..P1.' : 'Same as tap.')))),
+          tap: m === 'clip' ? 'Launch entire Row / Scene 1–4.' : (m === 'track' ? 'Stop All / Unmute / Unsolo / Disarm visible tracks.' : (m === 'step' ? 'STEP < / STEP > (banks A-H) / Loop / TC On-Off.' : ((m === 'dseq' || m === 'mseq') ? 'Select active lane (1-4 inside visible window).' : (m === 'pseq' ? '1: Gate (50/90/115/200%) · 2: Strum (0/15/30/50t) · 3: Loop · 4: Mutate bar.' : (m === 'drum' ? 'Select active MPC bank (1-4 inside group).' : (m === 'dprf' ? 'Select active bank pair: 1=A+B · 2=C+D · 3=E+F · 4=G+H.' : 'Current Track: Stop Clips / Mute / Solo / Rec Arm.')))))),
+          shift: m === 'clip' ? 'Select scene row.' : (m === 'step' ? 'TC Division: 1/8, 1/16, 1/16T, 1/32.' : ((m === 'dseq' || m === 'mseq') ? 'Clear lane (all 64 steps) & reset length to AUTO.' : (m === 'pseq' ? '3: Clear all 64 steps · 4: Rotate +1 step.' : ((m.indexOf('note') === 0 || m === 'arpp') ? 'Jump directly to register pages P4..P1.' : 'Same as tap.')))),
           alt: m === 'clip' ? 'Capture new scene (InsertRowAndCapture).' : (m === 'step' ? 'PAD- / PAD+ (fKey5 / fKey6) / Undo / Redo.' : ((m === 'dseq' || m === 'mseq') ? 'Cycle Euclidean fill (4 / 5 / 7 / 8 / 11 / 16) on lane.' : 'Same as tap.')),
           hold: 'Single press action with live LED feedback.'
         };
@@ -2610,19 +2661,19 @@ bash native/build.sh armv7</pre>
         };
         if (part === 'mode_drum') return {
           title: 'DRUM Mode Button',
-          sub: '64-Pad Direct Virtual Pads',
-          tap: 'Enters 64-pad drum mode (A-D or E-H); 2nd tap jumps to Main Mode (closes dismissible popups).',
+          sub: 'Orange = 64-Pad Banks · Red = Live Perf Hub (DPRF 8+8 / ARPP)',
+          tap: 'Toggles 64-pad banks (Orange) <-> track-aware Live Performance Hub (Red). Never leaves Grid View.',
           shift: 'Jumps MPC screen to Pad Mixer.',
           alt: 'Jumps MPC screen to Pad Mute.',
-          hold: 'Mirrors live MPC kit pad colours.'
+          hold: 'SHIFT + ALT + DRUM: Jumps MPC to Main Mode.'
         };
         if (part === 'mode_note') return {
           title: 'NOTE Mode Button',
-          sub: 'Orange = Isomorphic 4ths · Red = Stacked Piano',
-          tap: 'Enters Note mode; tap again to toggle 4ths <-> Piano.',
+          sub: 'Orange = Isomorphic 4ths · Red = Stacked Piano (Auto-DPRF on Drums)',
+          tap: 'Enters Note mode on melodic tracks (4ths <-> Piano); shows Drum 16-Lvl / Roll (DPRF) on Drum tracks.',
           shift: 'Jumps MPC screen to Track Edit.',
           alt: 'Toggles Pad Perform popup open / closed.',
-          hold: 'Both layouts start at A01 (lowest register).'
+          hold: 'Isomorphic 4ths always uses Blue C / White / Purple sharps.'
         };
         if (part === 'shift') return {
           title: 'SHIFT Modifier',
@@ -2796,6 +2847,22 @@ bash native/build.sh armv7</pre>
           alt: 'Same as tap.',
           hold: 'Velocity-sensitive note trigger.'
         };
+        if (m === 'dprf') return {
+          title: '64-Pad Matrix · 8+8 Drum 16-Level / Roll (DPRF)',
+          sub: 'Cols 0-7: 2 full banks (A+B) · Cols 8-15: Roll + 16-Level Vel (Red DRUM / NOTE on Drums)',
+          tap: 'Left: direct drum pads. Right R0: Rates 1/4–1/64 · R1: ON, HOLD ROLL, LATCH, RPT/RHY, PAT −/+, VEL, 16-LVL · R2–R3: 16-Level Vel 6%–100%.',
+          shift: 'R0 enables Repeat; LATCH flips Reset/Add; 16-LVL opens Arpeggiator popup.',
+          alt: 'Same as tap.',
+          hold: 'Hold HOLD ROLL (Col 9, R1) for momentary Note Repeat while playing the kit.'
+        };
+        if (m === 'arpp') return {
+          title: '64-Pad Matrix · Live Arpeggiator Deck (ARPP)',
+          sub: 'R0–R1: Live Arp Deck · R2–R3: 32-Pad Playable Strip (Red DRUM on Melodic)',
+          tap: 'R0: ON, LATCH, RST/ADD, ARP UI, Action (ARP/RPT/RHY/PAT), Rates (1/4–1/64). R1: Oct 1–4, Presets 1–6, PAT −/+, Vel Mode. R2–R3: Isomorphic 4ths.',
+          shift: 'R0 Rate pads also turn Arp ON.',
+          alt: 'Same as tap.',
+          hold: 'Hold chords on Rows 2–3 while tweaking Rows 0–1 live.'
+        };
         if (m === 'note_4th') return {
           title: '64-Pad Matrix · Isomorphic 4ths',
           sub: 'Melodic +5 row-step grid (Orange NOTE)',
@@ -2865,7 +2932,7 @@ bash native/build.sh armv7</pre>
         };
         setBtn('btnPerform', m === 'clip' ? '#422006' : (m === 'track' ? '#450a0a' : 'var(--hw-btn)'), m === 'clip' ? '#f97316' : (m === 'track' ? '#ef4444' : '#475569'));
         setBtn('btnStep', m === 'step' ? '#422006' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? '#450a0a' : 'var(--hw-btn)'), m === 'step' ? '#f97316' : ((m === 'dseq' || m === 'mseq' || m === 'pseq') ? '#ef4444' : '#475569'));
-        setBtn('btnDrum', m === 'drum' ? '#422006' : 'var(--hw-btn)', m === 'drum' ? '#f97316' : '#475569');
+        setBtn('btnDrum', m === 'drum' ? '#422006' : ((m === 'dprf' || m === 'arpp') ? '#450a0a' : 'var(--hw-btn)'), m === 'drum' ? '#f97316' : ((m === 'dprf' || m === 'arpp') ? '#ef4444' : '#475569'));
         setBtn('btnNote', m === 'note_4th' ? '#422006' : (m === 'note_piano' ? '#450a0a' : 'var(--hw-btn)'), m === 'note_4th' ? '#f97316' : (m === 'note_piano' ? '#ef4444' : '#475569'));
         setBtn('btnShift', shift ? '#422006' : 'var(--hw-btn)', shift ? '#f97316' : '#475569');
         setBtn('btnAlt', alt ? '#422006' : 'var(--hw-btn)', alt ? '#f97316' : '#475569');
@@ -2949,6 +3016,50 @@ bash native/build.sh armv7</pre>
               fill = bank === 0 ? '#f97316' : '#2a3240';
               label = ['A','B','C','D'][bank] + String(num).padStart(2, '0');
               tFill = bank === 0 ? '#0b0f17' : '#94a3b8';
+            } else if (m === 'dprf') {
+              if (c < 8) {
+                var dpBank = Math.floor(c / 4);
+                var dpNum = (3 - r) * 4 + (c % 4) + 1;
+                fill = dpBank === 0 ? '#f97316' : '#334155';
+                label = ['A','B'][dpBank] + String(dpNum).padStart(2, '0');
+                tFill = dpBank === 0 ? '#0b0f17' : '#e2e8f0';
+              } else if (r === 0) {
+                var rLbls = ['1/4','1/8','8T','1/16','16T','1/32','32T','1/64'];
+                fill = c === 11 ? '#eab308' : ((c === 10 || c === 12 || c === 14) ? '#3b1d0e' : '#3f320d');
+                label = rLbls[c - 8];
+                tFill = c === 11 ? '#0b0f17' : '#fde68a';
+              } else if (r === 1) {
+                var d1Lbls = ['ON','HOLD','LAT','RHY','P-','P+','VEL','16L'];
+                var d1Cols = ['#22c55e','#f59e0b','#0284c7','#a855f7','#4c1d95','#7e22ce','#ea580c','#0d9488'];
+                fill = d1Cols[c - 8];
+                label = d1Lbls[c - 8];
+                tFill = '#f8fafc';
+              } else {
+                var lvl = (r === 3 ? (c - 7) : (c + 1));
+                fill = lvl <= 4 ? '#0284c7' : (lvl <= 8 ? '#16a34a' : (lvl <= 12 ? '#d97706' : '#dc2626'));
+                label = String(Math.round((lvl / 16) * 100));
+                tFill = '#f8fafc';
+              }
+            } else if (m === 'arpp') {
+              if (r === 0) {
+                var a0Lbls = ['ON','LAT','RST','UI','ARP','RPT','RHY','PAT','1/4','1/8','8T','1/16','16T','1/32','32T','1/64'];
+                var a0Cols = ['#22c55e','#0284c7','#1d4ed8','#0d9488','#f97316','#2a1d17','#2a1d17','#2a1d17','#3f320d','#3f320d','#3b1d0e','#eab308','#3b1d0e','#3f320d','#3b1d0e','#3f320d'];
+                fill = a0Cols[c];
+                label = a0Lbls[c];
+                tFill = (c === 0 || c === 4 || c === 11) ? '#0b0f17' : '#e2e8f0';
+              } else if (r === 1) {
+                var a1Lbls = ['O1','O2','O3','O4','P1','P2','P3','P4','P5','P6','P-','P+','PLY','ACC','FUL','HLF'];
+                var a1Cols = ['#0284c7','#67e8f9','#1e293b','#1e293b','#d946ef','#3b1749','#3b1749','#3b1749','#3b1749','#3b1749','#4c1d95','#7e22ce','#f97316','#3b1f14','#3b1f14','#3b1f14'];
+                fill = a1Cols[c];
+                label = a1Lbls[c];
+                tFill = (c === 1 || c === 4 || c === 12) ? '#0b0f17' : '#e2e8f0';
+              } else {
+                var avp = (3 - r) * 5 + c;
+                var asemi = avp % 12;
+                fill = asemi === 0 ? '#2563eb' : (SHARPS[asemi] ? '#581c87' : '#64748b');
+                label = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][asemi];
+                tFill = '#f8fafc';
+              }
             } else if (m === 'note_4th') {
               var vp = (3 - r) * 5 + c;
               var semi = vp % 12;
@@ -2984,6 +3095,15 @@ bash native/build.sh armv7</pre>
               tip = ['D#3','D3','C#3','C3'][r] + ', Step ' + (c + 1) + ' (Hold + knobs or MPC pad)';
             } else if (m === 'step') {
               tip = ['Step ' + (c + 1), 'Pad Select ' + (c + 1), 'Track ' + (c + 1), 'Velocity ' + Math.round(((c + 1) / 16) * 100) + '%'][r];
+            } else if (m === 'dprf') {
+              if (c < 8) tip = 'Drum ' + label + ' (virtual pad)';
+              else if (r === 0) tip = 'Roll / Repeat Rate ' + label + ' (SHIFT: enable Repeat)';
+              else if (r === 1) tip = ['Toggle Repeat ON/OFF','Hold for momentary Roll','Toggle Latch (SHIFT: Mode)','Toggle RPT / RHY','Prev Rhythm/Var','Next Rhythm/Var','Cycle Vel Mode','Sixteen Level popup (SHIFT: Arp UI)'][c - 8];
+              else tip = '16-Level Velocity ' + label + '% (triggers active drum lane)';
+            } else if (m === 'arpp') {
+              if (r === 0) tip = ['Arp ON/OFF','Latch ON/OFF','Latch Reset/Add','Open Arpeggiator Popup','Action: Arp','Action: Note Repeat','Action: Rhythm','Action: Pattern','Rate 1/4','Rate 1/8','Rate 1/8T','Rate 1/16','Rate 1/16T','Rate 1/32','Rate 1/32T','Rate 1/64'][c];
+              else if (r === 1) tip = ['Octave 1','Octave 2','Octave 3','Octave 4','Preset 1','Preset 2','Preset 3','Preset 4','Preset 5','Preset 6','Preset −','Preset +','Vel: As Played','Vel: Accented','Vel: Full','Vel: Half'][c];
+              else tip = 'Playable Note ' + label;
             } else if (m === 'track') {
               tip = 'Track ' + (c + 1) + ' ' + ['Select', 'Mute', 'Solo', 'Rec Arm'][r];
             } else if (label) {
@@ -3002,6 +3122,8 @@ bash native/build.sh armv7</pre>
           mseq: ['#2b313c', '#2b313c', '#2b313c', '#22c55e'],
           pseq: ['#2b313c', '#2b313c', '#22c55e', '#ef4444'],
           drum: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
+          dprf: ['#22c55e', '#2b313c', '#2b313c', '#2b313c'],
+          arpp: shift ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
           note_4th: shift ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444'],
           note_piano: shift ? ['#2b313c', '#2b313c', '#2b313c', '#22c55e'] : ['#2b313c', '#14532d', '#2b313c', '#ef4444']
         };
@@ -3027,7 +3149,7 @@ bash native/build.sh armv7</pre>
           document.querySelectorAll('#modeSwitchers .switch-pill').forEach(function (b) {
             b.classList.remove('active', 'active-red');
           });
-          btn.classList.add((state.mode === 'track' || state.mode === 'note_piano' || state.mode === 'dseq' || state.mode === 'mseq' || state.mode === 'pseq') ? 'active-red' : 'active');
+          btn.classList.add((state.mode === 'track' || state.mode === 'dprf' || state.mode === 'arpp' || state.mode === 'note_piano' || state.mode === 'dseq' || state.mode === 'mseq' || state.mode === 'pseq') ? 'active-red' : 'active');
           renderFireDiagram();
         });
       });

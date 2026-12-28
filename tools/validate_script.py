@@ -141,6 +141,16 @@ ALLOWED_MPC_MEMBERS = {
     "sequencer.arpeggiator.SetAction",
     "sequencer.arpeggiator.GetLatch",
     "sequencer.arpeggiator.SetLatch",
+    "sequencer.arpeggiator.GetLatchMode",
+    "sequencer.arpeggiator.SetLatchMode",
+    "sequencer.arpeggiator.GetArpIndex",
+    "sequencer.arpeggiator.SetArpIndex",
+    "sequencer.arpeggiator.GetRhythmIndex",
+    "sequencer.arpeggiator.SetRhythmIndex",
+    "sequencer.arpeggiator.GetPatternIndex",
+    "sequencer.arpeggiator.SetPatternIndex",
+    "sequencer.arpeggiator.GetVelocity",
+    "sequencer.arpeggiator.SetVelocity",
     "sequencer.arpeggiator.GetVariation",
     "sequencer.arpeggiator.SetVariation",
     "sequencer.arpeggiator.GetOctaves",
@@ -277,6 +287,8 @@ ALLOWED_MODE_OR_POPUP_NAMES = {
     "Arrange",
     "Pad Perform",
     "New Track",
+    "Arpeggiator",
+    "Sixteen Level",
 }
 
 

@@ -47,8 +47,8 @@ When updating to a newer version, replace the files in your `Devices/` folder an
 | --- | --- | --- | --- |
 | **PERFORM** | Toggle **Clip Matrix** (Orange) ↔ **Track Control** (Red) | Toggle Normal ↔ Master Matrix | Arrange |
 | **STEP** | Toggle **Step Sequencer** (Orange) ↔ **Grid Sequencer `DSEQ` / `MSEQ`** (Red; **`SHIFT+ALT+STEP`**: Chord `PSEQ`) | Grid View | Track Mute |
-| **DRUM** | **64-Pad Virtual Pads** (Orange; 2nd tap: **Main Mode**) | Pad Mixer | Pad Mute |
-| **NOTE** | Toggle **Isomorphic 4ths** (Orange) ↔ **2-Octave Piano** (Red) | Track Edit | Pad Perform |
+| **DRUM** | Toggle **64-Pad Virtual Pads** (Orange) ↔ **Live Perf Hub `DPRF` 8+8 / `ARPP`** (Red; **`SHIFT+ALT+DRUM`**: **Main Mode**) | Pad Mixer | Pad Mute |
+| **NOTE** | Toggle **Isomorphic 4ths** (Orange) ↔ **2-Octave Piano** (Red; Drum tracks auto-show **`DPRF`**) | Track Edit | Pad Perform |
 
 ### PERFORM — Clip Matrix (Orange) & Track Control (Red)
 
@@ -188,18 +188,27 @@ bash native/build.sh host && python3 native/test_bridge.py   # Host mock-socket 
 bash native/build.sh armv7                                   # Gen 1 MPC ARMv7 cross-compile (Docker)
 ```
 
-### DRUM — 64-Pad Virtual Pads (Orange)
+### DRUM — 64-Pad Virtual Pads (Orange) & Live Performance Hub (Red)
 
-- Four side-by-side 4×4 MPC pad banks (`A–D` or `E–H`), direct low-latency virtual pad mapping mirroring live MPC kit colours.
-- **`SOLO 1–4`**: Select active bank inside the visible group.
-- **`PAT ▲/▼`**: Switch `A–D` ↔ `E–H`. **`GRID ◄/►`**: Prev / Next bank (`A–H`).
+Plain **`DRUM`** toggles never change the MPC screen (safe to use while in **Grid View**). Use **`SHIFT + ALT + DRUM`** when you explicitly want to jump to **Main Mode**.
+
+- **Orange (`MODE_DRUM` — 64-Pad Virtual Pads)**: Four side-by-side 4×4 MPC pad banks (`A–D` or `E–H`), direct low-latency virtual pad mapping mirroring live MPC kit colours (`PADS` on melodic tracks). **`SOLO 1–4`** selects active bank; **`PAT ▲/▼`** switches `A–D` ↔ `E–H`; **`GRID ◄/►`** steps `A–H`.
+- **Red on Drum tracks (`DPRF` — 8+8 Drum 16-Level + Note Repeat)**:
+  - **Left half (`Cols 0–7`)**: Two full 4×4 drum banks live side-by-side (`A+B`, `C+D`, `E+F`, or `G+H`). **`SOLO 1–4`** jumps directly between the 4 bank pairs.
+  - **Right half Row 0 (`Cols 8–15`)**: Live roll/repeat rates **`1/4` · `1/8` · `1/8T` · `1/16` · `1/16T` · `1/32` · `1/32T` · `1/64`** (`SHIFT`: enable Repeat).
+  - **Right half Row 1 (`Cols 8–15`)**: **`ON/OFF`** · **`HOLD ROLL`** *(momentary)* · **`LATCH`** (`SHIFT`: Reset/Add) · **`RPT/RHY`** · **`PAT −`** · **`PAT +`** · **`VEL MODE`** · **`16-LVL` popup** (`SHIFT`: **Arpeggiator** popup).
+  - **Right half Rows 2–3 (`Cols 8–15`)**: **16-Level Fixed Velocity** (`6%–100%`) triggering the active drum pad via `PressVirtual` / `ReleaseVirtual`.
+- **Red on Melodic tracks (`ARPP` — Live Arpeggiator Deck + 32-Pad Strip)**:
+  - **Row 0**: **`ON/OFF` · `LATCH` · `RST/ADD` · `ARP UI` · Action (`ARP`/`RPT`/`RHY`/`PAT`) · Rates (`1/4`–`1/64`)**.
+  - **Row 1**: **Octaves (`1–4`) · Presets (`1–6`) · `PAT −/+` · Velocity Mode (`AS PLY`/`ACCNT`/`FULL`/`HALF`)**.
+  - **Rows 2–3**: **32-pad zero-latency Isomorphic 4ths playable strip** (Blue `C` roots, White naturals, Purple sharps) so you can hold chords with one hand while shaping the arp with the other.
 
 ### NOTE — Isomorphic 4ths (Orange) / 2-Octave Stacked Piano (Red)
 
-Both layouts start at `A01` (lowest register) and play bottom-to-top via direct virtual pad mapping.
+Both layouts start at `A01` (lowest register) and play bottom-to-top via direct virtual pad mapping. On **Drum tracks**, `NOTE` automatically switches to **`DPRF` (8+8 Drum 16-Level + Note Repeat)** and restores your melodic layout as soon as you select a Plugin/Keygroup/MIDI track.
 
-- **Isomorphic 4ths**: Row step `+5` semitones across 4 rows.
-- **2-Octave Stacked Piano**: Bottom 2 rows = lower octave (white/black rows), top 2 rows = upper octave; gap pads are muted.
+- **Isomorphic 4ths**: Row step `+5` semitones across 4 rows (always painted **Blue `C` / White naturals / Purple sharps**).
+- **2-Octave Stacked Piano**: Bottom 2 rows = lower 2 octaves (white/black rows), top 2 rows = upper 2 octaves; gap pads are muted.
 - **`PAT ▲/▼`**: ±12 semitones (`SHIFT`: ±1 semitone). **`GRID ◄/►`**: ±12 semitones (`SHIFT`: MPC `Oct -` / `Oct +`).
 - **`SOLO 1–4`**: Stop Track Clips / Mute / Solo / Rec Arm (`SHIFT`: 4 quick note-range pages).
 
@@ -209,7 +218,7 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
 
 | `BANK` LED | Mode | Knobs 1–4 | `ALT + BANK` (Sub-page) |
 | --- | --- | --- | --- |
-| **`CHANNEL`** *(default)* | **Context-Smart** | **Clip/Track**: Vol · Pan · Send 1 · Send 2 (`ALT`: Send 3/4) · **Step**: TC Div · TC Swing · Pad Vol · Pad Pan (`ALT`: Step Vel · TC Shift · Trk Vol · Trk Pan) · **Grid `DSEQ`/`MSEQ`**: Euc Hits · Lane Len · Rotate · Pad/Trk Vol (`ALT`: Swing · Shift · Pan · Send 1) · **Chord `PSEQ`**: Scale · Chord · Gate · Strum (`ALT`: Root · Oct · Prob · Vol) · **Drum**: Pad Vol/Pan · Trk Vol/Send 1 (`ALT`: Arp) · **Note**: Arp (`ALT`: Track Mix) | Toggle **Pad/Layer Mix** lock |
+| **`CHANNEL`** *(default)* | **Context-Smart** | **Clip/Track**: Vol · Pan · Send 1 · Send 2 (`ALT`: Send 3/4) · **Step**: TC Div · TC Swing · Pad Vol · Pad Pan (`ALT`: Step Vel · TC Shift · Trk Vol · Trk Pan) · **Grid `DSEQ`/`MSEQ`**: Euc Hits · Lane Len · Rotate · Pad/Trk Vol (`ALT`: Swing · Shift · Pan · Send 1) · **Chord `PSEQ`**: Scale · Chord · Gate · Strum (`ALT`: Root · Oct · Prob · Vol) · **Drum (`DRUM`)**: Pad Vol/Pan · Trk Vol/Send 1 (`ALT`: Arp) · **Drum Perf (`DPRF`)**: Pad Vol/Pan · Arp Len/Swing (`ALT`: Arp Var/Oct · Trk Vol/Send 1) · **Note / `ARPP`**: Arp (`ALT`: Track Mix) | Toggle **Pad/Layer Mix** lock |
 | **`MIXER`** | **4-Track Faders** | Simultaneous **Volume** for 4 tracks (`T1–T4`, …, `T13–T16`; hold `ALT`: **Pan**) | Cycle fader banks `T1–4` → `T13–16` |
 | **`USER 1`** | **Groove TC / Arp** | **TC**: Time Div · Swing · Shift · Strength · **Arp**: Variation · Octaves · Note Len · Swing (`ALT` flips TC ↔ Arp) | Toggle default **TC** ↔ **Arp** |
 | **`USER 2`** | **Q-Links 1–16** | Direct infinite-CC MPC Q-Links (`1–4`, `5–8`, `9–12`, `13–16`) | Cycle Q-Link banks `1–4` → `13–16` |
@@ -238,8 +247,8 @@ Capacitive touch updates the OLED immediately with the parameter name and live v
   - **PERFORM**: Scroll scenes.
   - **STEP (Orange)**: Step Sequencer bank `A–H`.
   - **STEP (Red / Grid Seq)**: `DSEQ`/`MSEQ` lane length `1–64/AUTO` · Chord `PSEQ` root note `C–B`.
-  - **DRUM**: Toggle `A–D` ↔ `E–H`.
-  - **NOTE**: ±1 semitone.
+  - **DRUM**: Toggle `A–D` ↔ `E–H` (`DPRF`: step bank pairs `A+B..G+H`).
+  - **NOTE / `ARPP`**: ±1 semitone.
 
 ## OLED Display (128×64)
 

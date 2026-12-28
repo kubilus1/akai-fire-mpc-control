@@ -7,8 +7,10 @@
 -- Pad Grid Modes (4 Mode buttons):
 --   PERFORM (toggle) : Clip Matrix Launch (Orange) <-> Track Control Strip (Red)
 --   STEP (toggle)    : Step Sequencer (Orange) <-> Grid Sequencer DSEQ/MSEQ (Red; SHIFT+ALT+STEP: Chord PSEQ)
---   DRUM             : 64-Pad MPC Virtual Pads (4x4 banks A-D or E-H, direct low-latency)
+--   DRUM (toggle)    : 64-Pad Virtual Pads (Orange) <-> Live Performance Hub DPRF/ARPP (Red)
+--                      (SHIFT+ALT+DRUM: Main Mode)
 --   NOTE (toggle)    : Isomorphic 4ths (Orange) <-> 2-Octave Stacked Piano (Red)
+--                      (Auto-switches to DPRF 16-Level + Roll on Drum tracks)
 --
 -- Knobs (BANK cycles Q-Links 1-16; ALT+BANK cycles Q-Links -> Track Mix -> Pad/Layer Mix):
 --   Q-Link Mode      : Direct infinite-CC Q-Links with capacitive touch OLED readout
@@ -130,7 +132,8 @@ C.MODE_CLIP = "clip";              -- Clip Matrix Launch (PERFORM primary)
 C.MODE_TRACK = "track";            -- 16x4 Track Control Strip (PERFORM toggle)
 C.MODE_STEP = "step";              -- Native MPC 16-Step Sequencer (STEP primary)
 C.MODE_SEQ = "seq";                -- Track-Aware Creative Sequencer (STEP toggle)
-C.MODE_DRUM = "drum";              -- 64-Pad MPC Virtual Pads (DRUM)
+C.MODE_DRUM = "drum";              -- 64-Pad MPC Virtual Pads (DRUM primary)
+C.MODE_PERF = "perf";              -- Track-Aware Live Perf Hub: DPRF 8+8 / ARPP (DRUM toggle)
 C.MODE_NOTE_4TH = "note_4th";      -- Isomorphic 4ths Grid (NOTE primary)
 C.MODE_NOTE_PIANO = "note_piano";  -- 2-Octave Stacked Piano Grid (NOTE toggle)
 
@@ -152,6 +155,10 @@ C.PIANO_BLACK_OFFSETS = { -1, 1, 3, -1, 6, 8, 10, -1, 13, 15, -1, 18, 20, 22, -1
 -- Step & Arp presets
 C.STEP_TIME_DIVS = { "1/8", "1/16", "1/16T", "1/32" };
 C.ARP_ACTION_NAMES = { "ARP", "NOTE RPT", "RHYTHM", "PATTERN" };
+C.PERF_RATE_DIVS = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
+C.PERF_TRIPLET_IDX = { [3] = true, [5] = true, [7] = true };
+C.PERF_VEL_MODES = { 0, 2, 3, 5 };
+C.PERF_VEL_LABELS = { "AS PLAYED", "ACCENTED", "FULL VEL", "HALF VEL" };
 
 -- Creative Sequencer (DSEQ / PSEQ) constants
 C.SEQ_DIV_NAMES = { "1/8", "1/16", "1/32" };
@@ -342,12 +349,16 @@ S.trackStoppedWhileStop = false;
 S.padMode = C.MODE_CLIP;
 S.lastPerformMode = C.MODE_CLIP;
 S.lastStepMode = C.MODE_STEP;
+S.lastDrumMode = C.MODE_DRUM;
 S.lastNoteMode = C.MODE_NOTE_4TH;
 S.noteBaseOffset = 0;              -- 0-based starting virtual pad in NOTE modes (0 = A01)
 S.padMappingKind = "none";         -- none | script | virtual | hybrid
 S.knobMode = C.KNOB_MODE_QLINK;    -- 0 = Q-Link, 1 = Track Mix, 2 = Pad/Layer Mix
 S.qlinkBank = 0;                   -- 0..3 (Q-Links 1-4 .. 13-16)
 S.drumBankGroup = 0;               -- 0 = A-D (vp 0..63), 1 = E-H (vp 64..127)
+S.drumPerfPair = 0;                -- 0 = A+B, 1 = C+D, 2 = E+F, 3 = G+H
+S.perfHeldVelPad = nil;            -- { vp1, col, row } while holding a 16-level vel pad
+S.perfMomentaryRoll = nil;         -- { prevEnabled, prevAction } while holding HOLD ROLL pad
 S.apertureFollowsTUI = false;
 S.apertureShown = false;
 S.allowApertureOverlay = false;
@@ -705,12 +716,90 @@ function F.isNoteMode(mode)
     return m == C.MODE_NOTE_4TH or m == C.MODE_NOTE_PIANO;
 end
 
+function F.isDrumPerfActive()
+    return (S.padMode == C.MODE_PERF or F.isNoteMode()) and F.isDrumTrack();
+end
+
+function F.isMelodicArpActive()
+    return S.padMode == C.MODE_PERF and not F.isDrumTrack();
+end
+
+function F.isMelodicNoteActive()
+    return F.isNoteMode() and not F.isDrumTrack();
+end
+
 function F.getNoteSpan()
     if S.padMode == C.MODE_NOTE_PIANO then
         return 50;
+    elseif F.isMelodicArpActive() then
+        -- 2-row 4ths strip: 1 row * +5 + 15 columns = 20 semitones
+        return 5 + (C.PAD_COLS - 1);
     end
     -- 4ths grid: 3 rows * +5 + 15 columns = 30 semitones
     return (C.PAD_ROWS - 1) * 5 + (C.PAD_COLS - 1);
+end
+
+function F.arpStripCoordsToVirtualPad(col, row)
+    local rowFromBottom = (C.PAD_ROWS - 1) - row;
+    return F.clamp(S.noteBaseOffset + rowFromBottom * 5 + col, 0, 127);
+end
+
+function F.drumPerfCoordsToVirtualPad(col, row)
+    local bank = F.clamp(S.drumPerfPair * 2 + (col // 4), 0, 7);
+    local localCol = col % 4;
+    local localRow = (C.PAD_ROWS - 1) - row;
+    return bank * 16 + localRow * 4 + localCol;
+end
+
+function F.releasePerfHeldState()
+    if S.perfHeldVelPad ~= nil then
+        pcall(mpc.controlSurface.pads.ReleaseVirtual, S.perfHeldVelPad.vp1);
+        S.perfHeldVelPad = nil;
+    end
+    if S.perfMomentaryRoll ~= nil then
+        local prev = S.perfMomentaryRoll;
+        S.perfMomentaryRoll = nil;
+        local arp = mpc.sequencer.arpeggiator;
+        pcall(arp.SetAction, prev.prevAction);
+        pcall(arp.SetEnabled, prev.prevEnabled);
+    end
+end
+
+function F.getActiveArpPatternIndex(action)
+    local arp = mpc.sequencer.arpeggiator;
+    local ok, idx;
+    if action == 0 then
+        ok, idx = pcall(arp.GetArpIndex);
+    elseif action == 2 then
+        ok, idx = pcall(arp.GetRhythmIndex);
+    elseif action == 3 then
+        ok, idx = pcall(arp.GetPatternIndex);
+    else
+        ok, idx = pcall(arp.GetVariation);
+    end
+    if ok and type(idx) == "number" then
+        return math.floor(idx);
+    end
+    return 0;
+end
+
+function F.setActiveArpPatternIndex(action, idx)
+    local arp = mpc.sequencer.arpeggiator;
+    local clamped;
+    if action == 0 then
+        clamped = F.clamp(idx, 0, 63);
+        pcall(arp.SetArpIndex, clamped);
+    elseif action == 2 then
+        clamped = F.clamp(idx, 0, 63);
+        pcall(arp.SetRhythmIndex, clamped);
+    elseif action == 3 then
+        clamped = F.clamp(idx, 0, 63);
+        pcall(arp.SetPatternIndex, clamped);
+    else
+        clamped = F.clamp(idx, 0, 8);
+        pcall(arp.SetVariation, clamped);
+    end
+    return clamped;
 end
 
 function F.getMaxNoteBase()
@@ -785,6 +874,7 @@ function F.resetState()
     S.padMode = C.MODE_CLIP;
     S.lastPerformMode = C.MODE_CLIP;
     S.lastStepMode = C.MODE_STEP;
+    S.lastDrumMode = C.MODE_DRUM;
     S.lastNoteMode = C.MODE_NOTE_4TH;
     S.noteBaseOffset = 0;
     S.padMappingKind = "none";
@@ -794,6 +884,9 @@ function F.resetState()
     S.mixerBank = 0;
     S.grooveSubMode = 0;
     S.drumBankGroup = 0;
+    S.drumPerfPair = 0;
+    S.perfHeldVelPad = nil;
+    S.perfMomentaryRoll = nil;
     S.apertureFollowsTUI = false;
     S.apertureShown = false;
     S.allowApertureOverlay = false;
@@ -1029,8 +1122,12 @@ function F.getModeShortLabel()
             return "PSEQ" .. suffix;
         end
         return "MSEQ" .. suffix;
+    elseif F.isDrumPerfActive() then
+        return "DPRF";
+    elseif F.isMelodicArpActive() then
+        return "ARPP";
     elseif S.padMode == C.MODE_DRUM then
-        return "DRUM";
+        return F.isDrumTrack() and "DRUM" or "PADS";
     elseif S.padMode == C.MODE_NOTE_PIANO then
         return "PIANO";
     end
@@ -1051,6 +1148,8 @@ function F.getKnobModeLabel()
                 return S.altHeld and "POLY ALT" or "POLY CTRL";
             end
             return S.altHeld and "GRID ALT" or "GEN LANE";
+        elseif F.isDrumPerfActive() then
+            return S.altHeld and "DRUM ALT" or "DRUM PERF";
         elseif S.padMode == C.MODE_DRUM then
             return S.altHeld and "ARP CTRL" or "DRUM MIX";
         end
@@ -1150,6 +1249,36 @@ function F.renderOledBuffer()
                     p.stepPage + 1, rName, scName, p.octave, C.SEQ_DIV_NAMES[p.divIdx]);
             end
         end
+    elseif F.isDrumPerfActive() then
+        local bankA = C.BANK_NAMES[S.drumPerfPair * 2 + 1] or "A";
+        local bankB = C.BANK_NAMES[S.drumPerfPair * 2 + 2] or "B";
+        local lane = F.getCurrentDrumLane() or (S.drumPerfPair * 32);
+        local okEn, en = pcall(mpc.sequencer.arpeggiator.GetEnabled);
+        local okDv, dv = pcall(mpc.sequencer.quantiser.GetTimeDivision);
+        local rptTag = (okEn and en) and "RPT" or "OFF";
+        line3 = string.format("%s+%s %s %s %s",
+            bankA, bankB, F.getLanePadLabel(lane), rptTag, (okDv and dv) or "1/16");
+    elseif F.isMelodicArpActive() then
+        local arp = mpc.sequencer.arpeggiator;
+        local okEn, en = pcall(arp.GetEnabled);
+        local okAct, act = pcall(arp.GetAction);
+        local okLat, lat = pcall(arp.GetLatch);
+        local okOct, oct = pcall(arp.GetOctaves);
+        local okDv, dv = pcall(mpc.sequencer.quantiser.GetTimeDivision);
+        local actIdx = (okAct and type(act) == "number") and F.clamp(math.floor(act), 0, 3) or 0;
+        local actShort = C.ARP_ACTION_NAMES[actIdx + 1] or "ARP";
+        if actShort == "NOTE RPT" then
+            actShort = "RPT";
+        elseif actShort == "RHYTHM" then
+            actShort = "RHY";
+        elseif actShort == "PATTERN" then
+            actShort = "PAT";
+        end
+        line3 = string.format("%s:%s %s O%d%s",
+            actShort, (okEn and en) and "ON" or "OFF",
+            (okDv and dv) or "1/16",
+            (okOct and type(oct) == "number") and math.floor(oct) or 1,
+            (okLat and lat) and " L" or "");
     elseif S.padMode == C.MODE_DRUM then
         local firstBank = S.drumBankGroup * 4 + 1;
         local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
@@ -1506,6 +1635,25 @@ function F.readSmartKnobDisplay(knobIdx)
         return F.readPadMixDisplay(1);
     elseif S.padMode == C.MODE_SEQ then
         return F.readSeqIdleKnobDisplay(knobIdx);
+    elseif F.isDrumPerfActive() then
+        if S.altHeld then
+            if knobIdx == 0 then
+                return F.readArpDisplay(0);
+            elseif knobIdx == 1 then
+                return F.readArpDisplay(1);
+            elseif knobIdx == 2 then
+                return "TRK VOL", F.formatDb(mpc.tracks.currentTrack.VolumeDB.value);
+            end
+            return F.readTrackMixDisplay(2);
+        end
+        if knobIdx == 0 then
+            return F.readPadMixDisplay(0);
+        elseif knobIdx == 1 then
+            return F.readPadMixDisplay(1);
+        elseif knobIdx == 2 then
+            return F.readArpDisplay(2);
+        end
+        return F.readArpDisplay(3);
     elseif S.padMode == C.MODE_DRUM then
         if S.altHeld then
             return F.readArpDisplay(knobIdx);
@@ -1519,7 +1667,7 @@ function F.readSmartKnobDisplay(knobIdx)
         end
         return F.readTrackMixDisplay(2);
     end
-    -- NOTE modes
+    -- NOTE / ARPP modes
     if S.altHeld then
         return F.readTrackMixDisplay(knobIdx);
     end
@@ -1557,6 +1705,27 @@ function F.handleSmartKnob(knobIdx, delta, step)
         end
     elseif S.padMode == C.MODE_SEQ then
         F.handleSeqIdleKnob(knobIdx, delta, step);
+    elseif F.isDrumPerfActive() then
+        if S.altHeld then
+            if knobIdx == 0 then
+                F.handleArpKnob(0, delta);
+            elseif knobIdx == 1 then
+                F.handleArpKnob(1, delta);
+            elseif knobIdx == 2 then
+                local v = mpc.tracks.currentTrack.Volume.value;
+                mpc.tracks.currentTrack.Volume.value = F.clamp(v + step, 0.0, 1.0);
+            else
+                F.handleTrackMixKnob(2, step);
+            end
+        elseif knobIdx == 0 then
+            F.handlePadMixKnob(0, step);
+        elseif knobIdx == 1 then
+            F.handlePadMixKnob(1, step);
+        elseif knobIdx == 2 then
+            F.handleArpKnob(2, delta);
+        else
+            F.handleArpKnob(3, delta);
+        end
     elseif S.padMode == C.MODE_DRUM then
         if S.altHeld then
             F.handleArpKnob(knobIdx, delta);
@@ -1571,7 +1740,7 @@ function F.handleSmartKnob(knobIdx, delta, step)
             F.handleTrackMixKnob(2, step);
         end
     else
-        -- NOTE modes
+        -- NOTE / ARPP modes
         if S.altHeld then
             F.handleTrackMixKnob(knobIdx, step);
         else
@@ -1810,6 +1979,39 @@ function F.applyPadMappings()
             S.mappedScriptPadNotes[#S.mappedScriptPadNotes + 1] = note;
         end
         S.padMappingKind = "script";
+    elseif F.isDrumPerfActive() then
+        -- Hybrid 8+8 DPRF: Cols 0-7 = 2 full 4x4 drum banks (virtual), Cols 8-15 = Roll/16-Lvl (script)
+        for row = 0, C.PAD_ROWS - 1 do
+            for col = 0, C.PAD_COLS - 1 do
+                local note = C.FIRST_PAD_NOTE + row * C.PAD_COLS + col;
+                if col < 8 then
+                    local vp = F.drumPerfCoordsToVirtualPad(col, row);
+                    akaiFire.mappings.pads.AddNoteToVirtualPad(midiChannel, note, vp);
+                    S.mappedVirtualPadNotes[#S.mappedVirtualPadNotes + 1] = note;
+                else
+                    akaiFire.mappings.script.AddNoteToScript(midiChannel, note);
+                    S.mappedScriptPadNotes[#S.mappedScriptPadNotes + 1] = note;
+                end
+            end
+        end
+        S.padMappingKind = "hybrid";
+    elseif F.isMelodicArpActive() then
+        -- Hybrid ARPP: Rows 0-1 = Live Arp Deck (script), Rows 2-3 = 32-pad 4ths strip (virtual)
+        S.noteBaseOffset = F.clamp(S.noteBaseOffset, 0, F.getMaxNoteBase());
+        for row = 0, C.PAD_ROWS - 1 do
+            for col = 0, C.PAD_COLS - 1 do
+                local note = C.FIRST_PAD_NOTE + row * C.PAD_COLS + col;
+                if row <= 1 then
+                    akaiFire.mappings.script.AddNoteToScript(midiChannel, note);
+                    S.mappedScriptPadNotes[#S.mappedScriptPadNotes + 1] = note;
+                else
+                    local vp = F.arpStripCoordsToVirtualPad(col, row);
+                    akaiFire.mappings.pads.AddNoteToVirtualPad(midiChannel, note, vp);
+                    S.mappedVirtualPadNotes[#S.mappedVirtualPadNotes + 1] = note;
+                end
+            end
+        end
+        S.padMappingKind = "hybrid";
     elseif S.padMode == C.MODE_DRUM then
         for row = 0, C.PAD_ROWS - 1 do
             for col = 0, C.PAD_COLS - 1 do
@@ -2089,7 +2291,232 @@ function F.refreshDrumPads()
     end
 end
 
+function F.refreshPerfPads()
+    local arp = mpc.sequencer.arpeggiator;
+    local okEn, arpEnabled = pcall(arp.GetEnabled);
+    arpEnabled = (okEn and arpEnabled == true);
+    local okLat, arpLatch = pcall(arp.GetLatch);
+    arpLatch = (okLat and arpLatch == true);
+    local okLM, arpLatchMode = pcall(arp.GetLatchMode);
+    arpLatchMode = (okLM and type(arpLatchMode) == "number") and math.floor(arpLatchMode) or 0;
+    local okAct, arpAction = pcall(arp.GetAction);
+    arpAction = (okAct and type(arpAction) == "number") and F.clamp(math.floor(arpAction), 0, 3) or 0;
+    local okOct, arpOct = pcall(arp.GetOctaves);
+    arpOct = (okOct and type(arpOct) == "number") and F.clamp(math.floor(arpOct), 1, 4) or 1;
+    local okVel, arpVel = pcall(arp.GetVelocity);
+    arpVel = (okVel and type(arpVel) == "number") and math.floor(arpVel) or 0;
+    local okDv, curDiv = pcall(mpc.sequencer.quantiser.GetTimeDivision);
+    if not okDv or type(curDiv) ~= "string" then
+        curDiv = "1/16";
+    end
+    local patIdx = F.getActiveArpPatternIndex(arpAction);
+    local curPopup = mpc.engineMode.CurrentPopup.value;
+
+    if F.isDrumPerfActive() then
+        local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+        local activeLane = F.getCurrentDrumLane() or (S.drumPerfPair * 32);
+
+        -- Left half (Cols 0-7): 2 full 4x4 drum banks side-by-side
+        for row = 0, C.PAD_ROWS - 1 do
+            for col = 0, 7 do
+                local vp = F.drumPerfCoordsToVirtualPad(col, row);
+                local argb = mpc.controlSurface.pads.virtual[vp].Colour.value;
+                local r, g, b = F.argbToRgb7(argb, 0, 0, 0);
+                if r == 0 and g == 0 and b == 0 then
+                    if vp == activeLane then
+                        r, g, b = 16, 16, 22;
+                    elseif (vp // 16) == curBank then
+                        r, g, b = 4, 4, 8;
+                    end
+                end
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, r, g, b);
+            end
+        end
+
+        -- Right half Row 0 (Cols 8-15): 8 Roll/Repeat Rates (1/4..1/64)
+        for col = 8, 15 do
+            local idx = col - 7;
+            if C.PERF_RATE_DIVS[idx] == curDiv then
+                if arpEnabled then
+                    F.setDesiredPadRGB(col, 127, 110, 24);
+                else
+                    F.setDesiredPadRGB(col, 88, 72, 16);
+                end
+            elseif C.PERF_TRIPLET_IDX[idx] then
+                F.setDesiredPadRGB(col, 20, 8, 4);
+            else
+                F.setDesiredPadRGB(col, 16, 12, 0);
+            end
+        end
+
+        -- Right half Row 1 (Cols 8-15): Roll / Rhythm Controls
+        if arpEnabled then
+            F.setDesiredPadRGB(C.PAD_COLS + 8, 0, 127, 24);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 8, 0, 18, 4);
+        end
+        if S.perfMomentaryRoll ~= nil then
+            F.setDesiredPadRGB(C.PAD_COLS + 9, 127, 127, 40);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 9, 48, 30, 0);
+        end
+        if arpLatch then
+            F.setDesiredPadRGB(C.PAD_COLS + 10, 0, 110, 127);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 10, 0, 14, 20);
+        end
+        if arpAction == 2 then
+            F.setDesiredPadRGB(C.PAD_COLS + 11, 110, 0, 127);
+        elseif arpAction == 1 then
+            F.setDesiredPadRGB(C.PAD_COLS + 11, 127, 64, 0);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 11, 20, 24, 48);
+        end
+        F.setDesiredPadRGB(C.PAD_COLS + 12, 28, 12, 48);
+        F.setDesiredPadRGB(C.PAD_COLS + 13, 64, 24, 110);
+        if arpVel == 3 then
+            F.setDesiredPadRGB(C.PAD_COLS + 14, 127, 20, 0);
+        elseif arpVel == 2 then
+            F.setDesiredPadRGB(C.PAD_COLS + 14, 110, 64, 0);
+        elseif arpVel == 5 then
+            F.setDesiredPadRGB(C.PAD_COLS + 14, 0, 56, 110);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 14, 24, 64, 24);
+        end
+        if curPopup == "Sixteen Level" or curPopup == "Arpeggiator" then
+            F.setDesiredPadRGB(C.PAD_COLS + 15, 0, 110, 96);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + 15, 12, 36, 36);
+        end
+
+        -- Right half Rows 2-3 (Cols 8-15): 16-Level Fixed Velocity Staircase (1..16)
+        for row = 2, 3 do
+            for col = 8, 15 do
+                local level = (row == 3) and (col - 7) or (col + 1);
+                local r, g, b;
+                if S.perfHeldVelPad ~= nil and S.perfHeldVelPad.row == row and S.perfHeldVelPad.col == col then
+                    r, g, b = 127, 127, 127;
+                elseif level <= 4 then
+                    r, g, b = 0, 24 + level * 8, 64 + level * 12;
+                elseif level <= 8 then
+                    r, g, b = 8, 44 + (level - 4) * 14, 20;
+                elseif level <= 12 then
+                    r, g, b = 64 + (level - 8) * 14, 44 + (level - 8) * 8, 0;
+                else
+                    r, g, b = 96 + (level - 12) * 7, math.max(0, 36 - (level - 12) * 9), 0;
+                end
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, r, g, b);
+            end
+        end
+        return;
+    end
+
+    -- Melodic Live Arpeggiator Deck (ARPP): Rows 0-1 controls + Rows 2-3 playable 4ths strip
+    -- Row 0, Cols 0-3: ON/OFF, LATCH, RST/ADD, ARP UI
+    if arpEnabled then
+        F.setDesiredPadRGB(0, 0, 127, 24);
+    else
+        F.setDesiredPadRGB(0, 0, 18, 4);
+    end
+    if arpLatch then
+        F.setDesiredPadRGB(1, 0, 110, 127);
+    else
+        F.setDesiredPadRGB(1, 0, 14, 20);
+    end
+    if arpLatchMode == 1 then
+        F.setDesiredPadRGB(2, 96, 20, 127);
+    else
+        F.setDesiredPadRGB(2, 16, 40, 110);
+    end
+    if curPopup == "Arpeggiator" then
+        F.setDesiredPadRGB(3, 0, 110, 96);
+    else
+        F.setDesiredPadRGB(3, 12, 36, 36);
+    end
+
+    -- Row 0, Cols 4-7: Action (ARP, RPT, RHY, PAT)
+    for col = 4, 7 do
+        local act = col - 4;
+        if act == arpAction then
+            if act >= 2 then
+                F.setDesiredPadRGB(col, 110, 0, 127);
+            else
+                F.setDesiredPadRGB(col, 127, 64, 0);
+            end
+        else
+            F.setDesiredPadRGB(col, 20, 12, 8);
+        end
+    end
+
+    -- Row 0, Cols 8-15: Rates (1/4..1/64)
+    for col = 8, 15 do
+        local idx = col - 7;
+        if C.PERF_RATE_DIVS[idx] == curDiv then
+            if arpEnabled then
+                F.setDesiredPadRGB(col, 127, 110, 24);
+            else
+                F.setDesiredPadRGB(col, 88, 72, 16);
+            end
+        elseif C.PERF_TRIPLET_IDX[idx] then
+            F.setDesiredPadRGB(col, 20, 8, 4);
+        else
+            F.setDesiredPadRGB(col, 16, 12, 0);
+        end
+    end
+
+    -- Row 1, Cols 0-3: Octaves 1..4
+    for col = 0, 3 do
+        local oct = col + 1;
+        if oct == arpOct then
+            F.setDesiredPadRGB(C.PAD_COLS + col, 96, 127, 127);
+        elseif oct < arpOct then
+            F.setDesiredPadRGB(C.PAD_COLS + col, 0, 48, 96);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + col, 8, 12, 24);
+        end
+    end
+
+    -- Row 1, Cols 4-9: Presets 1..6; Cols 10-11: PAT -/+
+    for col = 4, 9 do
+        if patIdx == (col - 4) then
+            F.setDesiredPadRGB(C.PAD_COLS + col, 127, 48, 127);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + col, 28, 10, 40);
+        end
+    end
+    F.setDesiredPadRGB(C.PAD_COLS + 10, 24, 16, 48);
+    F.setDesiredPadRGB(C.PAD_COLS + 11, 56, 32, 110);
+
+    -- Row 1, Cols 12-15: Velocity modes (As Played / Accented / Full / Half)
+    for col = 12, 15 do
+        if arpVel == C.PERF_VEL_MODES[col - 11] then
+            F.setDesiredPadRGB(C.PAD_COLS + col, 127, 64, 0);
+        else
+            F.setDesiredPadRGB(C.PAD_COLS + col, 24, 12, 4);
+        end
+    end
+
+    -- Rows 2-3: 32-pad playable Isomorphic 4ths strip (Blue C / White natural / Purple sharp)
+    for row = 2, 3 do
+        for col = 0, C.PAD_COLS - 1 do
+            local vp = F.arpStripCoordsToVirtualPad(col, row);
+            local semitone = vp % 12;
+            if semitone == 0 then
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 36, 127);
+            elseif C.SHARP_SEMITONES[semitone] then
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 24, 0, 42);
+            else
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 48, 48, 48);
+            end
+        end
+    end
+end
+
 function F.refreshNotePads()
+    if F.isDrumPerfActive() then
+        F.refreshPerfPads();
+        return;
+    end
     if S.padMode == C.MODE_NOTE_PIANO then
         local trR, trG, trB = F.argbToRgb7(mpc.tracks.currentTrack.Colour.value, 72, 16, 96);
         for row = 0, C.PAD_ROWS - 1 do
@@ -2110,23 +2537,18 @@ function F.refreshNotePads()
         return;
     end
 
-    -- Isomorphic 4ths
+    -- Isomorphic 4ths (always Blue C / White naturals / Purple sharps)
     for row = 0, C.PAD_ROWS - 1 do
         for col = 0, C.PAD_COLS - 1 do
             local vp = F.note4thCoordsToVirtualPad(col, row);
-            local argb = mpc.controlSurface.pads.virtual[vp].Colour.value;
-            local r, g, b = F.argbToRgb7(argb, 0, 0, 0);
-            if r == 0 and g == 0 and b == 0 then
-                local semitone = vp % 12;
-                if semitone == 0 then
-                    r, g, b = 0, 36, 127;
-                elseif C.SHARP_SEMITONES[semitone] then
-                    r, g, b = 18, 0, 28;
-                else
-                    r, g, b = 48, 48, 48;
-                end
+            local semitone = vp % 12;
+            if semitone == 0 then
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 0, 36, 127);
+            elseif C.SHARP_SEMITONES[semitone] then
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 24, 0, 42);
+            else
+                F.setDesiredPadRGB(row * C.PAD_COLS + col, 48, 48, 48);
             end
-            F.setDesiredPadRGB(row * C.PAD_COLS + col, r, g, b);
         end
     end
 end
@@ -2206,6 +2628,12 @@ function F.refreshRowLEDs()
             F.sendButtonLED(C.ROW_NOTES[4], C.LED_BRIGHT);
             F.sendButtonLED(C.ROW_LED_CCS[4], C.RECT_BRIGHT_RED);
         end
+    elseif F.isDrumPerfActive() then
+        for i = 1, 4 do
+            local active = ((i - 1) == S.drumPerfPair);
+            F.sendButtonLED(C.ROW_NOTES[i], active and C.LED_BRIGHT or C.LED_DIM);
+            F.sendButtonLED(C.ROW_LED_CCS[i], active and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
+        end
     elseif S.padMode == C.MODE_DRUM then
         local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
         for i = 1, 4 do
@@ -2213,7 +2641,7 @@ function F.refreshRowLEDs()
             F.sendButtonLED(C.ROW_NOTES[i], active and C.LED_BRIGHT or C.LED_DIM);
             F.sendButtonLED(C.ROW_LED_CCS[i], active and C.RECT_BRIGHT_GREEN or C.RECT_OFF);
         end
-    elseif F.isNoteMode() then
+    elseif F.isNoteMode() or F.isMelodicArpActive() then
         if S.shiftHeld then
             local activeIdx = F.getActiveNotePageIndex();
             for i = 1, 4 do
@@ -2262,7 +2690,13 @@ function F.refreshModeButtonLEDs()
     else
         F.sendButtonLED(C.NOTE_STEP, C.DUAL_OFF);
     end
-    F.sendButtonLED(C.NOTE_DRUM, S.padMode == C.MODE_DRUM and C.DUAL_BRIGHT_ORANGE or C.DUAL_OFF);
+    if S.padMode == C.MODE_DRUM then
+        F.sendButtonLED(C.NOTE_DRUM, C.DUAL_BRIGHT_ORANGE);
+    elseif S.padMode == C.MODE_PERF then
+        F.sendButtonLED(C.NOTE_DRUM, C.DUAL_BRIGHT_PRIMARY);
+    else
+        F.sendButtonLED(C.NOTE_DRUM, C.DUAL_OFF);
+    end
 
     if S.padMode == C.MODE_NOTE_4TH then
         F.sendButtonLED(C.NOTE_NOTE, C.DUAL_BRIGHT_ORANGE);
@@ -2279,13 +2713,19 @@ function F.refreshNavLEDs()
         F.sendButtonLED(C.NOTE_PAT_DOWN, C.LED_DIM);
         F.sendButtonLED(C.NOTE_GRID_LEFT, C.LED_BRIGHT);
         F.sendButtonLED(C.NOTE_GRID_RIGHT, C.LED_BRIGHT);
+    elseif F.isDrumPerfActive() then
+        local curBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+        F.sendButtonLED(C.NOTE_PAT_UP, S.drumPerfPair < 3 and C.LED_BRIGHT or C.LED_OFF);
+        F.sendButtonLED(C.NOTE_PAT_DOWN, S.drumPerfPair > 0 and C.LED_BRIGHT or C.LED_OFF);
+        F.sendButtonLED(C.NOTE_GRID_LEFT, curBank > 0 and C.LED_BRIGHT or C.LED_OFF);
+        F.sendButtonLED(C.NOTE_GRID_RIGHT, curBank < 7 and C.LED_BRIGHT or C.LED_OFF);
     elseif S.padMode == C.MODE_DRUM then
         local curBank = mpc.controlSurface.pads.CurrentBank.value;
         F.sendButtonLED(C.NOTE_PAT_UP, S.drumBankGroup == 0 and C.LED_BRIGHT or C.LED_DIM);
         F.sendButtonLED(C.NOTE_PAT_DOWN, S.drumBankGroup == 1 and C.LED_BRIGHT or C.LED_DIM);
         F.sendButtonLED(C.NOTE_GRID_LEFT, curBank > 0 and C.LED_BRIGHT or C.LED_OFF);
         F.sendButtonLED(C.NOTE_GRID_RIGHT, curBank < 7 and C.LED_BRIGHT or C.LED_OFF);
-    elseif F.isNoteMode() then
+    elseif F.isNoteMode() or F.isMelodicArpActive() then
         local maxBase = F.getMaxNoteBase();
         F.sendButtonLED(C.NOTE_PAT_UP, S.noteBaseOffset < maxBase and C.LED_BRIGHT or C.LED_OFF);
         F.sendButtonLED(C.NOTE_PAT_DOWN, S.noteBaseOffset > 0 and C.LED_BRIGHT or C.LED_OFF);
@@ -2400,6 +2840,8 @@ function F.refreshPadGrid()
         F.refreshSeqPads();
     elseif S.padMode == C.MODE_DRUM then
         F.refreshDrumPads();
+    elseif S.padMode == C.MODE_PERF then
+        F.refreshPerfPads();
     else
         F.refreshNotePads();
     end
@@ -2458,15 +2900,9 @@ function F.setPadMode(newMode)
             S.seqHeldStep = nil;
             F.applyKnobMappings();
         end
-        if newMode ~= C.MODE_CLIP
-            and newMode ~= C.MODE_STEP
-            and not F.isPopupOpen()
-            and curEngineMode == "Grid View"
-            and S.modeBeforeStep ~= ""
-            and S.modeBeforeStep ~= "Step Sequencer"
-            and S.modeBeforeStep ~= "Grid View" then
-            mpc.engineMode.RequestModeChange(S.modeBeforeStep);
-        end
+    elseif (oldMode == C.MODE_PERF or F.isNoteMode(oldMode))
+        and newMode ~= C.MODE_PERF and not F.isNoteMode(newMode) then
+        F.releasePerfHeldState();
     end
 
     S.padMode = newMode;
@@ -2474,8 +2910,16 @@ function F.setPadMode(newMode)
         S.lastPerformMode = newMode;
     elseif newMode == C.MODE_STEP or newMode == C.MODE_SEQ then
         S.lastStepMode = newMode;
+    elseif newMode == C.MODE_DRUM or newMode == C.MODE_PERF then
+        S.lastDrumMode = newMode;
     elseif F.isNoteMode(newMode) then
         S.lastNoteMode = newMode;
+        S.noteBaseOffset = F.clamp(S.noteBaseOffset, 0, F.getMaxNoteBase());
+    end
+
+    if F.isDrumPerfActive() then
+        S.drumPerfPair = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7) // 2;
+    elseif F.isMelodicArpActive() then
         S.noteBaseOffset = F.clamp(S.noteBaseOffset, 0, F.getMaxNoteBase());
     end
 
@@ -2538,9 +2982,16 @@ function F.setPadMode(newMode)
         else
             F.showNotify("GRID SEQ PIANO");
         end
+    elseif F.isDrumPerfActive() then
+        local bankA = C.BANK_NAMES[S.drumPerfPair * 2 + 1] or "A";
+        local bankB = C.BANK_NAMES[S.drumPerfPair * 2 + 2] or "B";
+        F.showNotify(string.format("DRUM %s+%s 16-LVL", bankA, bankB));
+    elseif F.isMelodicArpActive() then
+        F.showNotify("LIVE ARP DECK");
     elseif newMode == C.MODE_DRUM then
         local firstBank = S.drumBankGroup * 4 + 1;
-        F.showNotify(string.format("DRUMS %s-%s", C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
+        local prefix = F.isDrumTrack() and "DRUMS" or "PAD PERFORM";
+        F.showNotify(string.format("%s %s-%s", prefix, C.BANK_NAMES[firstBank], C.BANK_NAMES[firstBank + 3]));
     elseif newMode == C.MODE_NOTE_PIANO then
         F.showNotify(string.format("PIANO %s-%s",
             F.getLanePadLabel(S.noteBaseOffset), F.getLanePadLabel(S.noteBaseOffset + F.getNoteSpan())));
@@ -4471,6 +4922,186 @@ function F.handleSeqPadRelease(col, row)
     S.oledDirty = true;
 end
 
+function F.handlePerfPadPress(col, row)
+    local arp = mpc.sequencer.arpeggiator;
+    if F.isDrumPerfActive() then
+        if col < 8 then
+            return;
+        end
+        if row == 0 then
+            local div = C.PERF_RATE_DIVS[col - 7];
+            pcall(mpc.sequencer.quantiser.SetTimeDivision, div);
+            if S.shiftHeld then
+                local okAct, act = pcall(arp.GetAction);
+                if okAct and act == 0 then
+                    pcall(arp.SetAction, 1);
+                end
+                pcall(arp.SetEnabled, true);
+            end
+            F.showNotify("ROLL " .. div);
+        elseif row == 1 then
+            if col == 8 then
+                local okEn, en = pcall(arp.GetEnabled);
+                local nextEn = not (okEn and en == true);
+                if nextEn then
+                    local okAct, act = pcall(arp.GetAction);
+                    if okAct and act == 0 then
+                        pcall(arp.SetAction, 1);
+                    end
+                end
+                pcall(arp.SetEnabled, nextEn);
+                F.showNotify(nextEn and "REPEAT ON" or "REPEAT OFF");
+            elseif col == 9 then
+                if S.perfMomentaryRoll == nil then
+                    local okEn, en = pcall(arp.GetEnabled);
+                    local okAct, act = pcall(arp.GetAction);
+                    local prevEn = (okEn and en == true);
+                    local prevAct = (okAct and type(act) == "number") and math.floor(act) or 0;
+                    S.perfMomentaryRoll = { prevEnabled = prevEn, prevAction = prevAct };
+                    if prevAct ~= 1 and prevAct ~= 2 then
+                        pcall(arp.SetAction, 1);
+                    end
+                    pcall(arp.SetEnabled, true);
+                    F.showNotify("ROLL HOLD");
+                end
+            elseif col == 10 then
+                if S.shiftHeld then
+                    local okLM, lm = pcall(arp.GetLatchMode);
+                    local nextLM = ((okLM and lm == 1) and 0 or 1);
+                    pcall(arp.SetLatchMode, nextLM);
+                    F.showNotify((nextLM == 1) and "LATCH ADD" or "LATCH RESET");
+                else
+                    local okLat, lat = pcall(arp.GetLatch);
+                    local nextLat = not (okLat and lat == true);
+                    pcall(arp.SetLatch, nextLat);
+                    F.showNotify(nextLat and "LATCH ON" or "LATCH OFF");
+                end
+            elseif col == 11 then
+                local okAct, act = pcall(arp.GetAction);
+                local nextAct = (okAct and act == 2) and 1 or 2;
+                pcall(arp.SetAction, nextAct);
+                F.showNotify(C.ARP_ACTION_NAMES[nextAct + 1]);
+            elseif col == 12 or col == 13 then
+                local okAct, act = pcall(arp.GetAction);
+                local curAct = (okAct and type(act) == "number") and math.floor(act) or 1;
+                local delta = (col == 12) and -1 or 1;
+                local nextIdx = F.setActiveArpPatternIndex(curAct, F.getActiveArpPatternIndex(curAct) + delta);
+                F.showNotify(((curAct == 2) and "RHYTHM " or "VAR ") .. tostring(nextIdx + 1));
+            elseif col == 14 then
+                local okVel, vel = pcall(arp.GetVelocity);
+                local curVel = (okVel and type(vel) == "number") and math.floor(vel) or 0;
+                local slot = 1;
+                for i, v in ipairs(C.PERF_VEL_MODES) do
+                    if v == curVel then
+                        slot = i;
+                        break;
+                    end
+                end
+                local nextSlot = (slot % #C.PERF_VEL_MODES) + 1;
+                pcall(arp.SetVelocity, C.PERF_VEL_MODES[nextSlot]);
+                F.showNotify("VEL " .. C.PERF_VEL_LABELS[nextSlot]);
+            elseif col == 15 then
+                F.safeRequestMode(S.shiftHeld and "Arpeggiator" or "Sixteen Level");
+            end
+        else
+            -- 16-Level fixed velocity trigger (Rows 2-3, Cols 8-15)
+            local level = (row == 3) and (col - 7) or (col + 1);
+            local vel = level / 16.0;
+            local lane = F.getCurrentDrumLane() or (S.drumPerfPair * 32);
+            if S.perfHeldVelPad ~= nil then
+                pcall(mpc.controlSurface.pads.ReleaseVirtual, S.perfHeldVelPad.vp1);
+                S.perfHeldVelPad = nil;
+            end
+            pcall(mpc.controlSurface.pads.PressVirtual, lane + 1, vel);
+            S.perfHeldVelPad = { vp1 = lane + 1, col = col, row = row };
+            F.showNotify(string.format("%s VEL %d%%", F.getLanePadLabel(lane), math.floor(vel * 100 + 0.5)));
+        end
+        F.refreshPerfPads();
+        S.oledDirty = true;
+        return;
+    end
+
+    -- Melodic Live Arpeggiator Deck (ARPP): Rows 0-1 controls
+    if row > 1 then
+        return;
+    end
+    if row == 0 then
+        if col == 0 then
+            local okEn, en = pcall(arp.GetEnabled);
+            local nextEn = not (okEn and en == true);
+            pcall(arp.SetEnabled, nextEn);
+            F.showNotify(nextEn and "ARP ON" or "ARP OFF");
+        elseif col == 1 then
+            local okLat, lat = pcall(arp.GetLatch);
+            local nextLat = not (okLat and lat == true);
+            pcall(arp.SetLatch, nextLat);
+            F.showNotify(nextLat and "LATCH ON" or "LATCH OFF");
+        elseif col == 2 then
+            local okLM, lm = pcall(arp.GetLatchMode);
+            local nextLM = ((okLM and lm == 1) and 0 or 1);
+            pcall(arp.SetLatchMode, nextLM);
+            F.showNotify((nextLM == 1) and "LATCH ADD" or "LATCH RESET");
+        elseif col == 3 then
+            F.safeRequestMode("Arpeggiator");
+        elseif col <= 7 then
+            local act = col - 4;
+            pcall(arp.SetAction, act);
+            F.showNotify("ARP: " .. C.ARP_ACTION_NAMES[act + 1]);
+        else
+            local div = C.PERF_RATE_DIVS[col - 7];
+            pcall(mpc.sequencer.quantiser.SetTimeDivision, div);
+            if S.shiftHeld then
+                pcall(arp.SetEnabled, true);
+            end
+            F.showNotify("ARP " .. div);
+        end
+    else
+        if col <= 3 then
+            local oct = col + 1;
+            pcall(arp.SetOctaves, oct);
+            F.showNotify("ARP OCT " .. tostring(oct));
+        elseif col <= 9 then
+            local okAct, act = pcall(arp.GetAction);
+            local curAct = (okAct and type(act) == "number") and math.floor(act) or 0;
+            local idx = F.setActiveArpPatternIndex(curAct, col - 4);
+            F.showNotify(((curAct == 1) and "VAR " or "PAT ") .. tostring(idx + 1));
+        elseif col == 10 or col == 11 then
+            local okAct, act = pcall(arp.GetAction);
+            local curAct = (okAct and type(act) == "number") and math.floor(act) or 0;
+            local delta = (col == 10) and -1 or 1;
+            local idx = F.setActiveArpPatternIndex(curAct, F.getActiveArpPatternIndex(curAct) + delta);
+            F.showNotify(((curAct == 1) and "VAR " or "PAT ") .. tostring(idx + 1));
+        else
+            local slot = col - 11;
+            pcall(arp.SetVelocity, C.PERF_VEL_MODES[slot]);
+            F.showNotify("VEL " .. C.PERF_VEL_LABELS[slot]);
+        end
+    end
+    F.refreshPerfPads();
+    S.oledDirty = true;
+end
+
+function F.handlePerfPadRelease(col, row)
+    local dirty = false;
+    if S.perfHeldVelPad ~= nil and S.perfHeldVelPad.col == col and S.perfHeldVelPad.row == row then
+        pcall(mpc.controlSurface.pads.ReleaseVirtual, S.perfHeldVelPad.vp1);
+        S.perfHeldVelPad = nil;
+        dirty = true;
+    end
+    if S.perfMomentaryRoll ~= nil and F.isDrumPerfActive() and row == 1 and col == 9 then
+        local prev = S.perfMomentaryRoll;
+        S.perfMomentaryRoll = nil;
+        local arp = mpc.sequencer.arpeggiator;
+        pcall(arp.SetAction, prev.prevAction);
+        pcall(arp.SetEnabled, prev.prevEnabled);
+        dirty = true;
+    end
+    if dirty then
+        F.refreshPerfPads();
+        S.oledDirty = true;
+    end
+end
+
 function F.handlePadPress(note)
     local _, col, row = F.padNoteToCoords(note);
     if S.padMode == C.MODE_CLIP then
@@ -4481,6 +5112,8 @@ function F.handlePadPress(note)
         F.handleStepPad(col, row);
     elseif S.padMode == C.MODE_SEQ then
         F.handleSeqPadPress(col, row);
+    elseif F.isDrumPerfActive() or F.isMelodicArpActive() then
+        F.handlePerfPadPress(col, row);
     end
 end
 
@@ -4659,6 +5292,17 @@ function F.handleRowButton(rowIdx)
         F.refreshRowLEDs();
         F.refreshSeqPads();
         S.oledDirty = true;
+    elseif F.isDrumPerfActive() then
+        S.drumPerfPair = F.clamp(rowIdx, 0, 3);
+        mpc.controlSurface.pads.CurrentBank.value = S.drumPerfPair * 2;
+        F.applyPadMappings();
+        local bankA = C.BANK_NAMES[S.drumPerfPair * 2 + 1] or "A";
+        local bankB = C.BANK_NAMES[S.drumPerfPair * 2 + 2] or "B";
+        F.showNotify(string.format("BANKS %s+%s", bankA, bankB));
+        F.refreshRowLEDs();
+        F.refreshNavLEDs();
+        F.refreshPerfPads();
+        S.oledDirty = true;
     elseif S.padMode == C.MODE_DRUM then
         local targetBank = S.drumBankGroup * 4 + rowIdx;
         mpc.controlSurface.pads.CurrentBank.value = targetBank;
@@ -4666,7 +5310,7 @@ function F.handleRowButton(rowIdx)
         F.refreshRowLEDs();
         F.refreshNavLEDs();
         S.oledDirty = true;
-    elseif F.isNoteMode() then
+    elseif F.isNoteMode() or F.isMelodicArpActive() then
         if S.shiftHeld then
             local pages = F.getNotePages();
             S.noteBaseOffset = F.clamp(pages[rowIdx + 1], 0, F.getMaxNoteBase());
@@ -4674,7 +5318,11 @@ function F.handleRowButton(rowIdx)
             F.showNotify(string.format("NOTE P%d %s-%s",
                 4 - rowIdx, F.getLanePadLabel(S.noteBaseOffset), F.getLanePadLabel(S.noteBaseOffset + F.getNoteSpan())));
             F.refreshNavLEDs();
-            F.refreshNotePads();
+            if F.isMelodicArpActive() then
+                F.refreshPerfPads();
+            else
+                F.refreshNotePads();
+            end
         else
             local tIdx = F.resolveCurrentNormalTrackIndex();
             if tIdx < 0 then
@@ -4768,6 +5416,12 @@ function F.handleModeButton(note)
         return;
     end
 
+    -- Explicit Main Mode jump (does not hijack Grid View on plain DRUM taps)
+    if S.shiftHeld and S.altHeld and note == C.NOTE_DRUM then
+        F.safeRequestMode("Main Mode");
+        return;
+    end
+
     -- MPC X / Live III direct screen jumps
     if S.altHeld then
         if note == C.NOTE_PERFORM then
@@ -4817,9 +5471,11 @@ function F.handleModeButton(note)
         end
     elseif note == C.NOTE_DRUM then
         if S.padMode == C.MODE_DRUM then
-            F.safeRequestMode("Main Mode");
-        else
+            F.setPadMode(C.MODE_PERF);
+        elseif S.padMode == C.MODE_PERF then
             F.setPadMode(C.MODE_DRUM);
+        else
+            F.setPadMode(S.lastDrumMode);
         end
     elseif note == C.NOTE_NOTE then
         if S.padMode == C.MODE_NOTE_4TH then
@@ -5202,7 +5858,54 @@ function F.handleNavButton(note)
         return;
     end
 
-    if F.isNoteMode() then
+    if F.isDrumPerfActive() then
+        if note == C.NOTE_PAT_UP then
+            if S.drumPerfPair < 3 then
+                S.drumPerfPair = S.drumPerfPair + 1;
+                mpc.controlSurface.pads.CurrentBank.value = S.drumPerfPair * 2;
+                F.applyPadMappings();
+                F.showNotify(string.format("BANKS %s+%s",
+                    C.BANK_NAMES[S.drumPerfPair * 2 + 1], C.BANK_NAMES[S.drumPerfPair * 2 + 2]));
+            end
+        elseif note == C.NOTE_PAT_DOWN then
+            if S.drumPerfPair > 0 then
+                S.drumPerfPair = S.drumPerfPair - 1;
+                mpc.controlSurface.pads.CurrentBank.value = S.drumPerfPair * 2;
+                F.applyPadMappings();
+                F.showNotify(string.format("BANKS %s+%s",
+                    C.BANK_NAMES[S.drumPerfPair * 2 + 1], C.BANK_NAMES[S.drumPerfPair * 2 + 2]));
+            end
+        elseif note == C.NOTE_GRID_LEFT then
+            local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+            if cur > 0 then
+                mpc.controlSurface.pads.CurrentBank.value = cur - 1;
+                local newPair = (cur - 1) // 2;
+                if newPair ~= S.drumPerfPair then
+                    S.drumPerfPair = newPair;
+                    F.applyPadMappings();
+                end
+                F.showNotify("PAD BANK " .. C.BANK_NAMES[cur]);
+            end
+        elseif note == C.NOTE_GRID_RIGHT then
+            local cur = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+            if cur < 7 then
+                mpc.controlSurface.pads.CurrentBank.value = cur + 1;
+                local newPair = (cur + 1) // 2;
+                if newPair ~= S.drumPerfPair then
+                    S.drumPerfPair = newPair;
+                    F.applyPadMappings();
+                end
+                F.showNotify("PAD BANK " .. C.BANK_NAMES[cur + 2]);
+            end
+        end
+        F.refreshRowLEDs();
+        F.refreshNavLEDs();
+        F.refreshPerfPads();
+        S.oledDirty = true;
+        return;
+    end
+
+    if F.isNoteMode() or F.isMelodicArpActive() then
         if S.shiftHeld and note == C.NOTE_GRID_LEFT then
             mpc.controlSurface.octDown.Press();
             F.showNotify("MPC OCT -");
@@ -5232,7 +5935,11 @@ function F.handleNavButton(note)
         end
         F.refreshRowLEDs();
         F.refreshNavLEDs();
-        F.refreshNotePads();
+        if F.isMelodicArpActive() then
+            F.refreshPerfPads();
+        else
+            F.refreshNotePads();
+        end
         S.oledDirty = true;
         return;
     end
@@ -5533,6 +6240,18 @@ function F.handleSelectEncoder(rawValue)
         F.refreshRowLEDs();
         F.refreshNavLEDs();
         F.refreshSeqPads();
+    elseif F.isDrumPerfActive() then
+        local nextPair = F.clamp(S.drumPerfPair + delta, 0, 3);
+        if nextPair ~= S.drumPerfPair then
+            S.drumPerfPair = nextPair;
+            mpc.controlSurface.pads.CurrentBank.value = nextPair * 2;
+            F.applyPadMappings();
+        end
+        F.showNotify(string.format("BANKS %s+%s",
+            C.BANK_NAMES[S.drumPerfPair * 2 + 1], C.BANK_NAMES[S.drumPerfPair * 2 + 2]));
+        F.refreshRowLEDs();
+        F.refreshNavLEDs();
+        F.refreshPerfPads();
     elseif S.padMode == C.MODE_DRUM then
         S.drumBankGroup = (S.drumBankGroup == 0) and 1 or 0;
         F.applyPadMappings();
@@ -5541,7 +6260,7 @@ function F.handleSelectEncoder(rawValue)
         F.refreshRowLEDs();
         F.refreshNavLEDs();
         F.refreshDrumPads();
-    elseif F.isNoteMode() then
+    elseif F.isNoteMode() or F.isMelodicArpActive() then
         local newBase = F.clamp(S.noteBaseOffset + delta, 0, F.getMaxNoteBase());
         if newBase ~= S.noteBaseOffset then
             S.noteBaseOffset = newBase;
@@ -5551,7 +6270,11 @@ function F.handleSelectEncoder(rawValue)
             F.getLanePadLabel(S.noteBaseOffset), F.getLanePadLabel(S.noteBaseOffset + F.getNoteSpan())));
         F.refreshNavLEDs();
         F.refreshRowLEDs();
-        F.refreshNotePads();
+        if F.isMelodicArpActive() then
+            F.refreshPerfPads();
+        else
+            F.refreshNotePads();
+        end
     end
     S.oledDirty = true;
 end
@@ -5602,22 +6325,34 @@ function F.pollStateChanges()
     local normCount = mpc.tracks.normalTracks.Count.value;
     local curName = mpc.tracks.currentTrack.Name.value;
     local curIdx = mpc.tracks.currentTrack.Index.value;
+    local curType = mpc.tracks.currentTrack.Type.value;
     local presetName = mpc.tracks.currentTrack.PluginPresetName.value;
     if c.trkCount ~= trkCount or c.normCount ~= normCount
-        or c.curName ~= curName or c.curIdx ~= curIdx or c.presetName ~= presetName then
+        or c.curName ~= curName or c.curIdx ~= curIdx or c.curType ~= curType or c.presetName ~= presetName then
+        local crossedDrumBoundary = (c.curType ~= nil) and ((c.curType == "Drum") ~= (curType == "Drum"));
         c.trkCount = trkCount;
         c.normCount = normCount;
         c.curName = curName;
         c.curIdx = curIdx;
+        c.curType = curType;
         c.presetName = presetName;
         if S.seqHeldStep ~= nil then
             S.seqHeldStep = nil;
             F.applyKnobMappings();
         end
-        if S.knobMode ~= C.KNOB_MODE_QLINK then
-            S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
-        end
-        if S.padMode == C.MODE_SEQ then
+        if crossedDrumBoundary and (S.padMode == C.MODE_PERF or F.isNoteMode()) then
+            F.releasePerfHeldState();
+            if F.isDrumPerfActive() then
+                S.drumPerfPair = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7) // 2;
+            elseif F.isNoteMode() or F.isMelodicArpActive() then
+                S.noteBaseOffset = F.clamp(S.noteBaseOffset, 0, F.getMaxNoteBase());
+            end
+            F.applyPadMappings();
+            F.applyKnobMappings();
+            F.refreshRowLEDs();
+            F.refreshNavLEDs();
+            F.refreshPadGrid();
+        elseif S.padMode == C.MODE_SEQ then
             if S.cbLib ~= nil then
                 F.requestClipBridgeSync();
             end
@@ -5630,10 +6365,33 @@ function F.pollStateChanges()
                 S.nativeStepLane = lane;
                 S.nativeStepBank = lane // 16;
             end
-        elseif F.isNoteMode() then
+        elseif F.isNoteMode() or F.isMelodicArpActive() then
             F.refreshRowLEDs();
         end
+        if S.knobMode ~= C.KNOB_MODE_QLINK then
+            S.activeParamName, S.activeParamValue = F.readScriptKnobDisplay(S.lastTouchedKnob - 1);
+        end
         S.oledDirty = true;
+    end
+
+    local padBank = F.clamp(mpc.controlSurface.pads.CurrentBank.value, 0, 7);
+    if c.padBank ~= padBank then
+        c.padBank = padBank;
+        if F.isDrumPerfActive() then
+            local newPair = padBank // 2;
+            if newPair ~= S.drumPerfPair then
+                S.drumPerfPair = newPair;
+                F.applyPadMappings();
+            end
+            F.refreshRowLEDs();
+            F.refreshNavLEDs();
+            F.refreshPerfPads();
+            S.oledDirty = true;
+        elseif S.padMode == C.MODE_DRUM then
+            F.refreshRowLEDs();
+            F.refreshNavLEDs();
+            S.oledDirty = true;
+        end
     end
 
     local engMode = mpc.engineMode.CurrentMode.value;
@@ -5797,9 +6555,11 @@ function akaiFire.HandleMIDINoteOff(channel, note, velocity)
     end
 
     if note >= C.FIRST_PAD_NOTE and note < C.FIRST_PAD_NOTE + C.NUM_PADS then
+        local _, col, row = F.padNoteToCoords(note);
         if S.padMode == C.MODE_SEQ then
-            local _, col, row = F.padNoteToCoords(note);
             F.handleSeqPadRelease(col, row);
+        elseif F.isDrumPerfActive() or F.isMelodicArpActive() then
+            F.handlePerfPadRelease(col, row);
         end
         return;
     end
@@ -5987,6 +6747,7 @@ function akaiFire.OnUnload()
         pcall(F.tapControlButton, mpc.controlSurface.fKey4);
     end
     pcall(F.restoreLaneSelectRec);
+    pcall(F.releasePerfHeldState);
     S.laneSelectStage = 0;
     S.seqHeldStep = nil;
     pcall(F.clearKnobMappings);
